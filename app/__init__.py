@@ -16,7 +16,7 @@ def create_app() -> Flask:
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-    # Soporte para reverse proxy (PythonAnywhere HTTPS / Microsoft Dev Tunnels)
+    # Soporte para reverse proxy HTTPS (PythonAnywhere)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
     init_db()

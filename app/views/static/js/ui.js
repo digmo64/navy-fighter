@@ -1,5 +1,5 @@
 /* =========================================================
-   NAVY FIGHTER - Pantalla de Carga, Dev Tunnel Badge & Toasts
+   NAVY FIGHTER - Pantalla de Carga y Toasts
    ========================================================= */
 
 (function () {
