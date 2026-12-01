@@ -563,12 +563,39 @@ function cambiarBarcoPreview(tipo, btnEl) {
   actualizarVisor3DPase();
 }
 
+function actualizarTarjetasBarcos3DPase() {
+  document.querySelectorAll("#grid-pase-barcos .pase-item-card").forEach((card) => {
+    const tipo = card.dataset.tipoBarco;
+    const url = resolverGLBEnPase(tipo);
+    const swatch = card.querySelector(".pase-swatch");
+    if (!swatch || !url) return;
+
+    if (swatch.dataset.glbUrl === url) return;
+    swatch.dataset.glbUrl = url;
+    swatch.classList.add("has-card-glb");
+    swatch.innerHTML = "";
+
+    const mv = document.createElement("model-viewer");
+    mv.className = "card-glb-viewer";
+    mv.setAttribute("src", url);
+    mv.setAttribute("auto-rotate", "");
+    mv.setAttribute("camera-controls", "");
+    mv.setAttribute("interaction-prompt", "none");
+    mv.setAttribute("shadow-intensity", "1");
+    mv.setAttribute("exposure", "1.15");
+    mv.setAttribute("camera-orbit", "35deg 68deg auto");
+    mv.setAttribute("loading", "eager");
+    swatch.appendChild(mv);
+  });
+}
+
 async function cargarManifiestoGLBPase() {
   try {
     const res = await fetch("/api/modelos-3d");
     if (res.ok) {
       manifiestoGLB = await res.json();
       actualizarVisor3DPase();
+      actualizarTarjetasBarcos3DPase();
     }
   } catch (err) {
     console.warn("No se pudo cargar /api/modelos-3d:", err);

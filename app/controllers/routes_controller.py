@@ -10,25 +10,34 @@ BARCOS_3D_DIR = os.path.join(BASE_DIR, "app", "views", "static", "barcos_3d")
 TIPOS_BARCO_3D = ("portaaviones", "acorazado", "submarino", "destructor")
 
 
+def _clasificar_glb_en_carpeta(carpeta: str, url_prefix: str, destino: dict) -> None:
+    """Escanea .glb sin distinguir mayúsculas/minúsculas (compatible con Linux/PythonAnywhere)."""
+    for fname in sorted(os.listdir(carpeta)):
+        ruta = os.path.join(carpeta, fname)
+        if not os.path.isfile(ruta) or not fname.lower().endswith(".glb"):
+            continue
+        stem = os.path.splitext(fname)[0].lower()
+        encontrado = False
+        for tipo in TIPOS_BARCO_3D:
+            if tipo in stem and tipo not in destino:
+                destino[tipo] = f"{url_prefix}/{fname}"
+                encontrado = True
+                break
+        if not encontrado and "barco" in stem and "default" not in destino:
+            destino["default"] = f"{url_prefix}/{fname}"
+
+
 def _escanear_carpeta_glb(carpeta: str, url_prefix: str, base: dict, skins: dict) -> None:
     if not os.path.isdir(carpeta):
         return
-    for tipo in TIPOS_BARCO_3D:
-        if tipo not in base and os.path.isfile(os.path.join(carpeta, f"{tipo}.glb")):
-            base[tipo] = f"{url_prefix}/{tipo}.glb"
-    if "default" not in base and os.path.isfile(os.path.join(carpeta, "barco.glb")):
-        base["default"] = f"{url_prefix}/barco.glb"
+    _clasificar_glb_en_carpeta(carpeta, url_prefix, base)
 
-    for entry in os.listdir(carpeta):
+    for entry in sorted(os.listdir(carpeta)):
         ruta_skin = os.path.join(carpeta, entry)
         if not os.path.isdir(ruta_skin):
             continue
-        encontrados = skins.setdefault(entry, {})
-        for tipo in TIPOS_BARCO_3D:
-            if tipo not in encontrados and os.path.isfile(os.path.join(ruta_skin, f"{tipo}.glb")):
-                encontrados[tipo] = f"{url_prefix}/{entry}/{tipo}.glb"
-        if "default" not in encontrados and os.path.isfile(os.path.join(ruta_skin, "barco.glb")):
-            encontrados["default"] = f"{url_prefix}/{entry}/barco.glb"
+        encontrados = skins.setdefault(entry.lower(), {})
+        _clasificar_glb_en_carpeta(ruta_skin, f"{url_prefix}/{entry}", encontrados)
 
 
 def _escanear_modelos_3d() -> dict:

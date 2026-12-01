@@ -2575,3 +2575,19 @@ body.blank-screen-page {
   --hull-glow: rgba(250, 204, 21, 0.9);
   --turret-bg: linear-gradient(145deg, #ffffff, #f43f5e);
 }
+
+/* Visor 3D interactivo dentro de cada tarjeta de barco en el Pase de Batalla */
+.pase-swatch.has-card-glb {
+  height: 138px;
+  padding: 4px;
+  background: radial-gradient(circle at 50% 45%, rgba(14, 116, 144, 0.45), rgba(6, 18, 40, 0.96)) !important;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  overflow: hidden;
+}
+
+.card-glb-viewer {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  --poster-color: transparent;
+}
