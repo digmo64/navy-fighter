@@ -6,10 +6,13 @@ from datetime import datetime
 from app.models.partida import PartidaJuego
 
 
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
 class FileManager:
-    INPUT_FLOTAS = os.path.join("data", "input", "flotas_default.json")
-    SAVES_DIR = os.path.join("data", "saves")
-    OUTPUT_DIR = os.path.join("data", "output")
+    INPUT_FLOTAS = os.path.join(BASE_DIR, "data", "input", "flotas_default.json")
+    SAVES_DIR = os.path.join(BASE_DIR, "data", "saves")
+    OUTPUT_DIR = os.path.join(BASE_DIR, "data", "output")
 
     @classmethod
     def asegurar_directorios(cls) -> None:
@@ -56,13 +59,18 @@ class FileManager:
             return pickle.load(f_pkl)
 
     @classmethod
-    def listar_partidas_guardadas(cls) -> list[dict]:
+    def listar_partidas_guardadas(cls, jugador_id: int | None = None) -> list[dict]:
         cls.asegurar_directorios()
         guardadas = []
         for archivo in os.listdir(cls.SAVES_DIR):
             if archivo.endswith(".json"):
                 with open(os.path.join(cls.SAVES_DIR, archivo), "r", encoding="utf-8") as f:
-                    guardadas.append(json.load(f))
+                    resumen = json.load(f)
+                    if jugador_id is not None:
+                        jugadores = resumen.get("jugadores", {})
+                        if str(jugador_id) not in {str(k) for k in jugadores.keys()}:
+                            continue
+                    guardadas.append(resumen)
         return guardadas
 
     @classmethod
@@ -72,8 +80,8 @@ class FileManager:
         ruta_csv = os.path.join(cls.OUTPUT_DIR, nombre_archivo)
 
         with open(ruta_csv, "w", newline="", encoding="utf-8") as f_csv:
-            campos = ["id", "username", "partidas_jugadas", "victorias", "disparos_totales", "aciertos_totales", "precision"]
-            writer = csv.DictWriter(f_csv, fieldnames=campos)
+            campos = ["id", "username", "partidas_jugadas", "victorias", "copas", "disparos_totales", "aciertos_totales", "precision"]
+            writer = csv.DictWriter(f_csv, fieldnames=campos, extrasaction="ignore")
             writer.writeheader()
             for row in jugadores_data:
                 writer.writerow(row)

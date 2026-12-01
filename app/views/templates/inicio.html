@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Navy Fighter · Inicio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="blank-screen-page" data-page="inicio">
+  <!-- Pantalla de Carga Animada -->
+  <div id="loading-screen" class="loading-overlay" aria-hidden="false">
+    <div class="loader-card">
+      <div class="radar-rig">
+        <div class="radar-ring ring-1"></div>
+        <div class="radar-ring ring-2"></div>
+        <div class="radar-ring ring-3"></div>
+        <div class="radar-sweep"></div>
+        <div class="loader-ship-3d">
+          <div class="mini-hull"></div>
+          <div class="mini-deck"></div>
+          <div class="mini-tower"></div>
+        </div>
+      </div>
+      <div class="loader-title">NAVY FIGHTER</div>
+      <p id="loader-status" class="loader-status">Iniciando motores navales...</p>
+      <div class="loader-bar-track">
+        <div id="loader-progress-bar" class="loader-bar-fill"></div>
+      </div>
+      <span id="loader-percent" class="loader-percent">15%</span>
+    </div>
+  </div>
+
+  <!--
+    ESPACIO EN BLANCO PARA TU IMAGEN DE PORTADA:
+    Cuando crees tu imagen, guárdala en app/views/static/img/portada.png
+    y descomenta el background-image de .start-canvas en style.css.
+  -->
+  <main class="start-canvas">
+    <div class="start-menu-buttons">
+      <button
+        type="button"
+        class="btn-start-gold"
+        data-url="{{ url_for('web.vista_login', forzar=1, next=url_for('web.lobby', sala=sala_invitada)) if sala_invitada else url_for('web.vista_login', forzar=1, next=url_for('web.lobby')) }}"
+        onclick="navegarConCarga(this.dataset.url, 'Abriendo inicio de sesión de comandante...')"
+      >
+        Jugar
+      </button>
+
+      <button
+        type="button"
+        class="btn-start-secondary"
+        onclick="navegarConCarga('/opciones', 'Cargando Opciones...')"
+      >
+        Opciones
+      </button>
+    </div>
+  </main>
+
+  <div id="toast-container"></div>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+</body>
+</html>

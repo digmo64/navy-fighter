@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block page_id %}login{% endblock %}
+{% block content %}
+
+<div id="auth-config" class="auth-shell" data-next-url="{{ next_url }}">
+  <section class="card card-auth">
+    <div class="auth-header">
+      <span class="hero-eyebrow">🔐 ACCESO DE COMANDANTES</span>
+      <h1>Identifícate para Zarpar</h1>
+      <p>Tu cuenta, victorias y progreso quedan guardados junto con todos los comandantes del servidor.</p>
+      <span class="auth-counter">🌐 {{ total_comandantes }} comandantes registrados</span>
+    </div>
+
+    {% if sala_invitada %}
+    <div class="invite-banner" style="margin-top: 12px;">
+      <span>🎯 Inicia sesión o crea tu comandante para entrar a la sala <strong>{{ sala_invitada }}</strong>.</span>
+    </div>
+    {% endif %}
+
+    <div class="auth-tabs mt-16">
+      <button type="button" id="tab-login" class="auth-tab active" onclick="cambiarTabAuth('login')">
+        Iniciar Sesión
+      </button>
+      <button type="button" id="tab-registro" class="auth-tab" onclick="cambiarTabAuth('registro')">
+        Crear Comandante
+      </button>
+    </div>
+
+    <!-- Formulario Iniciar Sesión -->
+    <form id="form-login" class="auth-form mt-12" onsubmit="enviarLogin(event)">
+      <label for="login-username">Nombre del Comandante</label>
+      <input type="text" id="login-username" placeholder="Ej. Capitán Neptuno" required autocomplete="username">
+
+      <label for="login-password" class="mt-12">Contraseña</label>
+      <input type="password" id="login-password" placeholder="Tu contraseña" required autocomplete="current-password">
+
+      <button type="submit" class="btn-start-gold auth-submit mt-16 full-width">
+        ⚓ Iniciar Sesión y Jugar
+      </button>
+
+      <div class="auth-switch-box mt-12">
+        <span>¿No tienes cuenta de comandante todavía?</span>
+        <button type="button" class="btn-link-inline" onclick="cambiarTabAuth('registro')">
+          Créala aquí →
+        </button>
+      </div>
+    </form>
+
+    <!-- Formulario Registro -->
+    <form id="form-registro" class="auth-form mt-12" style="display: none;" onsubmit="enviarRegistro(event)">
+      <label for="reg-username">Nuevo Nombre de Comandante</label>
+      <input type="text" id="reg-username" placeholder="Ej. Almirante Solaris" required minlength="2" autocomplete="username">
+
+      <label for="reg-password" class="mt-12">Contraseña (mínimo 4 caracteres)</label>
+      <input type="password" id="reg-password" placeholder="Crea una contraseña" required minlength="4" autocomplete="new-password">
+
+      <label for="reg-password2" class="mt-12">Confirmar Contraseña</label>
+      <input type="password" id="reg-password2" placeholder="Repite tu contraseña" required minlength="4" autocomplete="new-password">
+
+      <button type="submit" class="btn-success btn-lg mt-16 full-width">
+        🚀 Crear Cuenta y Entrar
+      </button>
+
+      <div class="auth-switch-box mt-12">
+        <span>¿Ya tienes una cuenta registrada?</span>
+        <button type="button" class="btn-link-inline" onclick="cambiarTabAuth('login')">
+          Inicia sesión aquí →
+        </button>
+      </div>
+    </form>
+
+    <div class="auth-footer mt-16">
+      <button type="button" class="btn-ghost btn-small" onclick="navegarConCarga('/', 'Volviendo al menú principal...')">
+        ← Volver al Menú Principal
+      </button>
+    </div>
+  </section>
+</div>
+
+<script>
+const NEXT_URL = document.getElementById("auth-config").dataset.nextUrl || "/jugar";
+
+function cambiarTabAuth(tab) {
+  const esLogin = tab === "login";
+  document.getElementById("form-login").style.display = esLogin ? "block" : "none";
+  document.getElementById("form-registro").style.display = esLogin ? "none" : "block";
+  document.getElementById("tab-login").classList.toggle("active", esLogin);
+  document.getElementById("tab-registro").classList.toggle("active", !esLogin);
+}
+
+function construirDestinoConJugador(jugadorId) {
+  const base = NEXT_URL || "/jugar";
+  if (!jugadorId || !base.startsWith("/jugar") || base.includes("jugador_id=")) {
+    return base;
+  }
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}jugador_id=${jugadorId}`;
+}
+
+async function enviarLogin(e) {
+  e.preventDefault();
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value;
+  mostrarPantallaCarga("Verificando credenciales de comandante...");
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      ocultarPantallaCarga();
+      return mostrarToast(data.error || "No se pudo iniciar sesión.", "error");
+    }
+    window.location.href = construirDestinoConJugador(data.id);
+  } catch (err) {
+    ocultarPantallaCarga();
+    mostrarToast("Error de conexión con el servidor.", "error");
+  }
+}
+
+async function enviarRegistro(e) {
+  e.preventDefault();
+  const username = document.getElementById("reg-username").value.trim();
+  const password = document.getElementById("reg-password").value;
+  const password2 = document.getElementById("reg-password2").value;
+  if (password !== password2) {
+    return mostrarToast("Las contraseñas no coinciden.", "warning");
+  }
+  mostrarPantallaCarga("Registrando nuevo comandante en la flota...");
+  try {
+    const res = await fetch("/api/auth/registro", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      ocultarPantallaCarga();
+      return mostrarToast(data.error || "No se pudo registrar.", "error");
+    }
+    window.location.href = construirDestinoConJugador(data.id);
+  } catch (err) {
+    ocultarPantallaCarga();
+    mostrarToast("Error de conexión con el servidor.", "error");
+  }
+}
+</script>
+{% endblock %}

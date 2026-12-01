@@ -3,18 +3,75 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Navy Fighter - Batalla Naval Multijugador</title>
+  <title>Navy Fighter · Batalla Naval 3D Multijugador</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body data-page="{% block page_id %}lobby{% endblock %}">
+  <!-- Fondo oceánico animado -->
+  <div class="ocean-backdrop" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="ocean-grid-glow"></div>
+  </div>
+
+  <!-- Pantalla de Carga Animada -->
+  <div id="loading-screen" class="loading-overlay" aria-hidden="false">
+    <div class="loader-card">
+      <div class="radar-rig">
+        <div class="radar-ring ring-1"></div>
+        <div class="radar-ring ring-2"></div>
+        <div class="radar-ring ring-3"></div>
+        <div class="radar-sweep"></div>
+        <div class="loader-ship-3d">
+          <div class="mini-hull"></div>
+          <div class="mini-deck"></div>
+          <div class="mini-tower"></div>
+        </div>
+      </div>
+      <div class="loader-title">NAVY FIGHTER</div>
+      <p id="loader-status" class="loader-status">Calibrando sonar táctico...</p>
+      <div class="loader-bar-track">
+        <div id="loader-progress-bar" class="loader-bar-fill"></div>
+      </div>
+      <span id="loader-percent" class="loader-percent">15%</span>
+    </div>
+  </div>
+
+  <!-- Barra superior limpia -->
   <header class="topbar">
     <div class="container flex-between">
-      <a href="/" class="brand">NAVY FIGHTER</a>
-      <span class="subtitle">Programación Avanzada · Multijugador por Turnos</span>
+      <a
+        href="{{ nav_jugar_url }}"
+        class="brand"
+        data-dest="{{ nav_jugar_url }}"
+        onclick="event.preventDefault(); navegarConCarga(this.dataset.dest, 'Cargando...')"
+      >
+        <span class="brand-icon">⚓</span>
+        <span class="brand-text">NAVY FIGHTER</span>
+        <span class="brand-tag">3D</span>
+      </a>
+      <div class="topbar-right">
+        {% block topbar_actions %}{% endblock %}
+      </div>
     </div>
   </header>
-  <main class="container">
+
+  <main class="container main-shell">
     {% block content %}{% endblock %}
   </main>
+
+  <div id="toast-container"></div>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script>
+    async function cerrarSesionGlobal() {
+      mostrarPantallaCarga("Cerrando sesión de comandante...");
+      await fetch("/api/auth/logout", { method: "POST" });
+      window.location.href = "/";
+    }
+  </script>
 </body>
 </html>

@@ -1,52 +1,133 @@
 {% extends "base.html" %}
+{% block page_id %}sala{% endblock %}
 {% block content %}
-<div class="card">
+
+<!-- Barra de estado táctica de la sala -->
+<div class="card card-header-room">
+  <div class="flex-between">
+    <div class="room-title-block">
+      <div class="room-code-row">
+        <h2>Sala Táctica</h2>
+        <span id="sala-codigo" class="room-code-badge">{{ codigo }}</span>
+        <span id="sala-visibilidad" class="mini-status">🌐 Pública</span>
+        <span id="sala-monedas-wrap" class="hud-coin-pill coin-pill-room" title="Ganas +2 monedas cada 5 segundos y +60 por victoria">
+          🪙 <strong id="sala-monedas">{{ jugador_sala.monedas if jugador_sala else 0 }}</strong>
+        </span>
+        <span id="sync-indicator" class="sync-pill sync-ok" title="Estado de sincronización con el servidor">● En línea</span>
+      </div>
+      <p id="estado-banner" class="badge badge-loading">Conectando con la sala...</p>
+    </div>
+    <div class="room-actions">
+      <button class="btn-accent" onclick="copiarEnlaceInvitacion()">🔗 Copiar Invitación</button>
+      <button id="btn-toggle-3d" class="btn-amber" onclick="alternarVista3D()">🧊 Vista 3D: ON</button>
+      <button class="btn-secondary" onclick="guardarPartida()">💾 Guardar</button>
+      <button
+        type="button"
+        class="btn-danger"
+        onclick="salirDeSala()"
+      >
+        ← Devolverse a la Sala
+      </button>
+    </div>
+  </div>
+
+  <!-- Alerta de cuenta regresiva si el rival salió (40 segundos) -->
+  <div id="alerta-reconexion" class="reconnect-banner mt-12" style="display: none;">
+    <span id="alerta-reconexion-texto">⚠️ Tu rival abandonó el puente...</span>
+  </div>
+
+  <!-- Leyenda de clases de barcos 3D -->
+  <div class="fleet-legend mt-12">
+    <span class="legend-label">Flota 3D:</span>
+    <span class="legend-chip chip-portaaviones"><i class="swatch"></i> Portaaviones (4)</span>
+    <span class="legend-chip chip-acorazado"><i class="swatch"></i> Acorazado (3)</span>
+    <span class="legend-chip chip-submarino"><i class="swatch"></i> Submarino (3)</span>
+    <span class="legend-chip chip-destructor"><i class="swatch"></i> Destructor (2)</span>
+    <span class="legend-chip chip-tocado"><i class="swatch"></i> Impacto</span>
+    <span class="legend-chip chip-fallo"><i class="swatch"></i> Agua</span>
+  </div>
+</div>
+
+<!-- Panel de despliegue -->
+<div id="panel-despliegue" class="card card-deploy mt-16" style="display: none;">
   <div class="flex-between">
     <div>
-      <h2>Sala Táctica: <span id="sala-codigo">{{ codigo }}</span></h2>
-      <p id="estado-banner" class="badge">Cargando estado...</p>
+      <h3>🚢 Fase de Despliegue de Flota</h3>
+      <p id="instruccion-despliegue" class="deploy-instruction">Haz clic en tu tablero para ubicar cada barco o usa el despliegue automático.</p>
     </div>
-    <div>
-      <button class="btn-secondary" onclick="guardarPartida()">Serializar Partida</button>
-      <a href="/" class="btn-link">Volver al Lobby</a>
+    <div class="deploy-actions">
+      <button class="btn-secondary" onclick="alternarOrientacion()">🧭 Orientación: <span id="orientacion-label">Horizontal (H)</span></button>
+      <button class="btn-amber" onclick="reiniciarDespliegueManual()">↺ Limpiar</button>
+      <button class="btn-accent" onclick="despliegueAleatorio()">🎲 Aleatorio</button>
+      <button id="btn-confirmar-flota" class="btn-success" onclick="confirmarDespliegueManual()" disabled>✅ Confirmar Flota</button>
     </div>
   </div>
 </div>
 
-<div id="panel-despliegue" class="card mt-16" style="display: none;">
-  <div class="flex-between">
-    <div>
-      <h3>Fase de Despliegue de Flota</h3>
-      <p id="instruccion-despliegue">Haz clic en tu tablero para ubicar cada barco o usa el despliegue automático.</p>
-    </div>
-    <div>
-      <button class="btn-secondary" onclick="alternarOrientacion()">Orientación: <span id="orientacion-label">Horizontal (H)</span></button>
-      <button onclick="despliegueAleatorio()">Despliegue Aleatorio</button>
-      <button id="btn-confirmar-flota" onclick="confirmarDespliegueManual()" disabled>Confirmar Flota</button>
-    </div>
+<!-- Cabina de Batalla: Tableros 3D + Panel Derecho Compacto con Radar Animado y En Vivo -->
+<div class="battle-cockpit mt-16">
+  <div class="grid-2 boards-grid">
+    <section id="card-propio" class="card card-board card-board-ally">
+      <div class="flex-between board-header">
+        <h3>🛡️ Tu Flota 3D</h3>
+        <span id="label-jugador-propio" class="board-tag tag-ally">Aliada</span>
+      </div>
+      <div class="board-stage mode-3d" id="stage-propio">
+        <div class="board-plate">
+          <div id="tablero-propio" class="board"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="card-rival" class="card card-board card-board-enemy">
+      <div class="flex-between board-header">
+        <h3>🎯 Radar Enemigo</h3>
+        <span id="label-jugador-rival" class="board-tag tag-enemy">Objetivo</span>
+      </div>
+      <div class="board-stage mode-3d" id="stage-rival">
+        <div class="board-plate">
+          <div id="tablero-rival" class="board"></div>
+        </div>
+      </div>
+    </section>
   </div>
+
+  <!-- Panel lateral derecho pequeño: Radar en movimiento arriba + Actualización en vivo abajo -->
+  <aside class="card card-log tactical-sidebar">
+    <div class="live-radar-header">
+      <h3>📡 Radar Táctico</h3>
+      <span class="live-dot-tag">EN VIVO</span>
+    </div>
+
+    <div class="live-radar-widget" aria-hidden="true">
+      <div class="live-radar-ring r1"></div>
+      <div class="live-radar-ring r2"></div>
+      <div class="live-radar-ring r3"></div>
+      <div class="live-radar-crosshair"></div>
+      <div class="live-radar-sweep"></div>
+      <span class="radar-blip blip-1"></span>
+      <span class="radar-blip blip-2"></span>
+      <span class="radar-blip blip-3"></span>
+      <span class="live-radar-center"></span>
+    </div>
+
+    <div class="live-feed-label">Actualización en vivo</div>
+    <ul id="bitacora-lista" class="lista-simple live-log-list"></ul>
+  </aside>
 </div>
 
-<div class="grid-2 mt-16">
-  <section class="card">
-    <h3>Tu Flota</h3>
-    <div id="tablero-propio" class="board"></div>
-  </section>
-
-  <section class="card">
-    <h3>Radar Enemigo (Haz clic para disparar)</h3>
-    <div id="tablero-rival" class="board"></div>
-  </section>
-</div>
-
-<div class="card mt-16">
-  <h3>Bitácora de Combate</h3>
-  <ul id="bitacora-lista" class="lista-simple"></ul>
-</div>
-
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
 <script>
   const CODIGO_SALA = "{{ codigo }}";
   const JUGADOR_ID = Number("{{ jugador_id }}");
 </script>
+<script type="module" src="{{ url_for('static', filename='js/models3d.js') }}"></script>
 <script src="{{ url_for('static', filename='js/game.js') }}"></script>
 {% endblock %}

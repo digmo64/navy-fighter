@@ -1,177 +1,842 @@
 {% extends "base.html" %}
+{% block page_id %}lobby{% endblock %}
+
+{% block topbar_actions %}
+  <span class="hud-coin-pill" title="Ganas +2 monedas cada 5 segundos en partida y +60 por victoria">
+    🪙 <strong id="hud-monedas">{{ comandante.monedas }}</strong>
+  </span>
+  <button
+    type="button"
+    class="hud-icon-btn hud-trophy-btn"
+    title="Ver Ranking Global"
+    aria-label="Ver Ranking Global"
+    onclick="abrirModalRanking()"
+  >
+    🏆
+  </button>
+  <button
+    type="button"
+    class="hud-icon-btn hud-dots-btn"
+    title="Mi Perfil y Opciones"
+    aria-label="Abrir Mi Perfil"
+    onclick="abrirPanelPerfil()"
+  >
+    ⋮
+  </button>
+{% endblock %}
+
 {% block content %}
-<div class="grid-2">
-  <section class="card">
-    <h2>1. Seleccionar o Crear Jugador</h2>
-    <div class="form-row">
-      <input type="text" id="nuevo-username" placeholder="Nombre del comandante">
-      <button onclick="crearJugador()">Registrar</button>
-    </div>
-    <label for="jugador-activo">Jugador activo en este navegador:</label>
-    <select id="jugador-activo">
-      {% for j in jugadores %}
-        <option value="{{ j.id }}">{{ j.username }} (Victorias: {{ j.victorias }})</option>
-      {% endfor %}
-    </select>
-    <div class="form-row mt-8">
-      <button class="btn-secondary" onclick="renombrarJugador()">Editar Nombre</button>
-      <button class="btn-danger" onclick="eliminarJugador()">Eliminar</button>
-    </div>
-  </section>
+<div
+  id="lobby-config"
+  data-comandante-id="{{ comandante.id }}"
+  data-comandante-username="{{ comandante.username }}"
+  data-monedas="{{ comandante.monedas }}"
+  data-efecto-bomba="{{ comandante.efecto_bomba }}"
+  data-eq-destructor="{{ comandante.barcos_equipados.destructor }}"
+  data-eq-submarino="{{ comandante.barcos_equipados.submarino }}"
+  data-eq-acorazado="{{ comandante.barcos_equipados.acorazado }}"
+  data-eq-portaaviones="{{ comandante.barcos_equipados.portaaviones }}"
+  hidden
+></div>
 
-  <section class="card">
-    <h2>2. Crear o Unirse a Sala Multijugador</h2>
-    <label for="flota-select">Plantilla de flota:</label>
-    <select id="flota-select">
-      {% for f in flotas %}
-        <option value="{{ f.id }}">{{ f.nombre }} ({{ f.tamano_tablero }}x{{ f.tamano_tablero }})</option>
-      {% endfor %}
-    </select>
-    <button class="mt-8 full-width" onclick="crearSala()">Crear Nueva Sala</button>
-
-    <hr>
-    <div class="form-row">
-      <input type="text" id="codigo-unirse" placeholder="Código de sala (ej. A1B2)" maxlength="4">
-      <button onclick="unirseSala()">Unirse</button>
-    </div>
-
-    {% if salas %}
-    <p class="mt-8"><strong>Salas abiertas:</strong></p>
-    <ul class="lista-simple">
-      {% for s in salas %}
-        <li>
-          <span>Sala <strong>{{ s.codigo }}</strong> ({{ s.estado }}) - {{ s.jugadores | join(' vs ') }}</span>
-          <button class="btn-small" onclick="entrarDirecto('{{ s.codigo }}')">Entrar</button>
-        </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-  </section>
+<!-- Banner dinámico si el usuario llegó por enlace de invitación (?sala=XXXX) -->
+<div id="invite-alert" class="invite-banner" style="display: none;">
+  <div>
+    <strong>🎯 ¡Invitación a batalla detectada!</strong>
+    <span id="invite-alert-text"></span>
+  </div>
+  <button class="btn-accent btn-small" onclick="unirseSala()">¡Entrar a la Sala Ahora!</button>
 </div>
 
-<div class="grid-2 mt-16">
-  <section class="card">
-    <div class="flex-between">
-      <h2>Ranking de Comandantes</h2>
-      <button class="btn-secondary btn-small" onclick="exportarCSV()">Exportar CSV (Hilo)</button>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Jugador</th>
-          <th>Partidas</th>
-          <th>Victorias</th>
-          <th>Precisión</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for j in jugadores %}
-        <tr>
-          <td>{{ j.username }}</td>
-          <td>{{ j.partidas_jugadas }}</td>
-          <td>{{ j.victorias }}</td>
-          <td>{{ j.precision }}%</td>
-        </tr>
-        {% else %}
-        <tr><td colspan="4">Aún no hay jugadores registrados.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
+{% if sala_reconexion %}
+<!-- Banner para reconectarse a la partida activa dentro de los 40s -->
+<div class="reconnect-banner">
+  <div>
+    <strong>⚡ ¡Tienes una batalla activa en la sala {{ sala_reconexion.codigo }}!</strong>
+    <span> Rival: <strong>{{ sala_reconexion.rival }}</strong> · Te quedan aprox. <strong>{{ sala_reconexion.segundos_restantes }}s</strong> para regresar antes de perder por abandono.</span>
+  </div>
+  <button class="btn-success btn-small" onclick="entrarDirecto('{{ sala_reconexion.codigo }}')">
+    🔄 Volver a la Partida
+  </button>
+</div>
+{% endif %}
 
-  <section class="card">
-    <h2>CRUD Plantillas de Flota y Partidas Guardadas</h2>
-    <div class="form-row">
-      <input type="text" id="flota-nombre" placeholder="Nombre nueva flota">
-      <input type="number" id="flota-tamano" value="8" min="5" max="12" style="width: 70px;">
-      <button onclick="crearFlotaPersonalizada()">Guardar Flota</button>
+<!-- Navegación limpia por secciones dentro de Jugar -->
+<nav class="section-nav" aria-label="Secciones de Jugar">
+  <button
+    type="button"
+    id="nav-sec-salas"
+    class="section-tab active"
+    onclick="cambiarSeccion('salas')"
+  >
+    ⚔️ Multijugador
+    <span class="tab-count" id="stat-salas-publicas">{{ salas_publicas|length }}</span>
+  </button>
+
+  <button
+    type="button"
+    id="nav-sec-pase"
+    class="section-tab section-tab-pase"
+    onclick="cambiarSeccion('pase')"
+  >
+    🎖️ Pase de Batalla
+  </button>
+
+  <button
+    type="button"
+    id="nav-sec-historial"
+    class="section-tab"
+    onclick="cambiarSeccion('historial')"
+  >
+    📜 Historial de Partidas
+  </button>
+
+  <button
+    type="button"
+    class="section-tab section-tab-copas"
+    onclick="navegarConCarga('/copas', 'Cargando Modo Copas...')"
+  >
+    🏆 Copas
+  </button>
+</nav>
+
+<!-- ==================== SECCIÓN 1: MULTIJUGADOR (CREAR + PÚBLICAS + PRIVADAS) ==================== -->
+<section id="seccion-salas" class="game-section active mt-16">
+  <div class="grid-2">
+    <!-- Crear Sala -->
+    <div class="card card-cyan">
+      <div class="card-header">
+        <span class="step-pill step-cyan">➕</span>
+        <h2>Crear Partida Multijugador</h2>
+      </div>
+
+      <label for="flota-select">Plantilla de flota:</label>
+      <select id="flota-select">
+        {% for f in flotas %}
+          <option value="{{ f.id }}">🚢 {{ f.nombre }} ({{ f.tamano_tablero }}x{{ f.tamano_tablero }})</option>
+        {% endfor %}
+      </select>
+
+      <label class="mt-12">Tipo de sala:</label>
+      <div class="privacy-toggle" role="radiogroup" aria-label="Privacidad de sala">
+        <button type="button" id="opt-publica" class="privacy-btn active" onclick="seleccionarPrivacidad(false)">
+          🌐 Pública
+          <small>Visible en Multijugador</small>
+        </button>
+        <button type="button" id="opt-privada" class="privacy-btn" onclick="seleccionarPrivacidad(true)">
+          🔒 Privada
+          <small>Solo con código de acceso</small>
+        </button>
+      </div>
+
+      <button class="btn-success mt-16 full-width btn-lg" onclick="crearSala()">
+        🚀 Crear Sala de Combate
+      </button>
     </div>
+
+    <!-- Entrar a Salas (Públicas arriba + Privadas con código abajo) -->
+    <div class="card card-coral">
+      <div class="flex-between card-header-row">
+        <div class="card-header">
+          <span class="step-pill step-coral">⚔️</span>
+          <h2>Unirse a Multijugador</h2>
+        </div>
+        <button type="button" class="btn-primary btn-small" onclick="actualizarSalasPublicas()">
+          🔄 Actualizar
+        </button>
+      </div>
+
+      <!-- Salas Públicas -->
+      <div class="subpanel">
+        <p class="subpanel-title">🌐 Salas Públicas Disponibles</p>
+        <ul id="lista-salas-publicas" class="lista-simple">
+          {% for s in salas_publicas %}
+            <li>
+              <span>
+                <strong class="code-chip">{{ s.codigo }}</strong>
+                <span class="mini-status">{{ s.flota }}</span>
+                <span class="muted-text">{{ s.jugadores | join(' vs ') }}</span>
+              </span>
+              <button class="btn-primary btn-small" onclick="entrarDirecto('{{ s.codigo }}')">Entrar →</button>
+            </li>
+          {% else %}
+            <li class="empty-item">No hay salas públicas disponibles en este momento.</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <hr class="divider">
+
+      <!-- Unirse a Sala Privada (abajo) -->
+      <div class="subpanel subpanel-private">
+        <p class="subpanel-title private-title">🔒 Unirse a Sala Privada</p>
+        <label for="codigo-unirse">Ingresa el código de acceso:</label>
+        <div class="form-row">
+          <input
+            type="text"
+            id="codigo-unirse"
+            class="input-code"
+            placeholder="CÓDIGO (ej. A1B2)"
+            maxlength="4"
+          >
+          <button class="btn-accent" onclick="unirseSala()">🔑 Unirse</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECCIÓN 2: PASE DE BATALLA (BARCOS 3D Y CAÍDA DE BOMBA) ==================== -->
+<section id="seccion-pase" class="game-section mt-16">
+  <div class="card card-pase-header">
+    <div class="flex-between">
+      <div>
+        <span class="hero-eyebrow">🎖️ TEMPORADA NAVAL · PERSONALIZACIÓN</span>
+        <h2 style="font-family: 'Orbitron', sans-serif; font-size: 1.35rem; margin-top: 6px;">Pase de Batalla</h2>
+        <p class="muted-text" style="margin: 6px 0 0; font-size: 0.9rem;">
+          ⏱️ Ganas <strong>+2 monedas cada 5 segundos</strong> en partida y <strong>+60 monedas por victoria</strong>. Cada desbloqueo es exclusivo de tu cuenta.
+        </p>
+      </div>
+
+      <div class="pase-preview-box">
+        <div class="preview-board-mini">
+          <div id="pase-ship-preview" class="preview-cell-stage">
+            <div id="pase-css-fallback" class="cell cell-BARCO preview-cell-3d">
+              <div class="ship-3d ship-tipo-portaaviones ship-pase-elite">
+                <div class="ship-shadow"></div>
+                <div class="ship-front"></div>
+                <div class="ship-left"></div>
+                <div class="ship-right"></div>
+                <div class="ship-top"><div class="ship-bridge"></div></div>
+              </div>
+            </div>
+            <model-viewer
+              id="pase-model-viewer"
+              class="pase-glb-viewer"
+              auto-rotate
+              camera-controls
+              shadow-intensity="1"
+              interaction-prompt="none"
+              style="display: none;"
+            ></model-viewer>
+          </div>
+          <div id="pase-bomb-target" class="preview-bomb-cell">
+            <span>🎯</span>
+          </div>
+        </div>
+        <div id="pase-ship-selector" class="pase-ship-selector mt-8" style="display: none;">
+          <button type="button" class="ship-mini-btn active" onclick="cambiarBarcoPreview('destructor', this)">Dest.</button>
+          <button type="button" class="ship-mini-btn" onclick="cambiarBarcoPreview('submarino', this)">Sub.</button>
+          <button type="button" class="ship-mini-btn" onclick="cambiarBarcoPreview('acorazado', this)">Acor.</button>
+          <button type="button" class="ship-mini-btn" onclick="cambiarBarcoPreview('portaaviones', this)">Port.</button>
+        </div>
+        <button type="button" class="btn-amber btn-small mt-8 full-width" onclick="probarBombaEnPase()">
+          💣 Probar Caída de Bomba
+        </button>
+      </div>
+    </div>
+
+    <div class="pase-progress-row mt-12">
+      <span>Tu saldo: <strong class="coin-highlight">🪙 <span id="pase-monedas">{{ comandante.monedas }}</span></strong></span>
+      <span>Desbloqueados: <strong id="pase-desbloqueados-count">{{ comandante.desbloqueados|length }}</strong> / {{ catalogo_pase|length }}</span>
+    </div>
+  </div>
+
+  <!-- Carril 1: Flota Especial del Pase de Batalla (desbloqueable barco por barco) -->
+  <div class="card card-cyan mt-16">
+    <div class="card-header">
+      <span class="step-pill step-cyan">🚢</span>
+      <h2>Flota Especial del Pase (Barco por Barco)</h2>
+    </div>
+    <p class="muted-text" style="margin: -6px 0 12px; font-size: 0.86rem;">
+      Desbloquea cada barco especial de forma independiente: entre más pequeño el barco, menos monedas cuesta.
+    </p>
+    <div id="grid-pase-barcos" class="pase-grid">
+      {% for item in catalogo_pase if item.categoria == 'barco' %}
+      {% set desbloqueado = item.id in comandante.desbloqueados %}
+      {% set equipado = comandante.barcos_equipados.get(item.tipo_barco) == 'pase' %}
+      <article
+        class="pase-item-card {% if equipado %}is-equipped{% elif desbloqueado %}is-unlocked{% endif %}"
+        data-item-id="{{ item.id }}"
+        data-categoria="barco"
+        data-tipo-barco="{{ item.tipo_barco }}"
+        data-costo="{{ item.costo }}"
+      >
+        <div class="pase-item-top">
+          <span class="pase-tier-badge">Nivel {{ item.nivel }}</span>
+          <span class="pase-cost-pill">🪙 {{ item.costo }}</span>
+        </div>
+        <div class="pase-swatch swatch-{{ item.id }}" onclick="seleccionarPreviewTipo('{{ item.tipo_barco }}')" style="cursor: pointer;" title="Ver vista previa 3D">
+          <span>{{ item.icono }}</span>
+        </div>
+        <h3>{{ item.nombre }}</h3>
+        <p>{{ item.descripcion }}</p>
+        <div class="pase-item-actions">
+          {% if equipado %}
+            <button type="button" class="btn-success btn-small full-width" onclick="equiparCosmetico('{{ item.id }}', true)">✅ Equipado (Usar Clásico)</button>
+          {% elif desbloqueado %}
+            <button type="button" class="btn-primary btn-small full-width" onclick="equiparCosmetico('{{ item.id }}', false)">✨ Equipar Especial</button>
+          {% else %}
+            <button type="button" class="btn-amber btn-small full-width" onclick="desbloquearCosmetico('{{ item.id }}')">🔓 Desbloquear ({{ item.costo }} 🪙)</button>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Carril 2: Efectos de Caída de Bomba -->
+  <div class="card card-coral mt-16">
+    <div class="card-header">
+      <span class="step-pill step-coral">💣</span>
+      <h2>Efecto de Caída de Bomba</h2>
+    </div>
+    <div id="grid-pase-bombas" class="pase-grid">
+      {% for item in catalogo_pase if item.categoria == 'bomba' %}
+      {% set desbloqueado = item.id in comandante.desbloqueados %}
+      {% set equipado = comandante.efecto_bomba == item.id %}
+      <article
+        class="pase-item-card {% if equipado %}is-equipped{% elif desbloqueado %}is-unlocked{% endif %}"
+        data-item-id="{{ item.id }}"
+        data-categoria="bomba"
+        data-costo="{{ item.costo }}"
+      >
+        <div class="pase-item-top">
+          <span class="pase-tier-badge">Nivel {{ item.nivel }}</span>
+          <span class="pase-cost-pill">{% if item.costo == 0 %}Gratis{% else %}🪙 {{ item.costo }}{% endif %}</span>
+        </div>
+        <div class="pase-swatch swatch-{{ item.id }}">
+          <span>{{ item.icono }}</span>
+        </div>
+        <h3>{{ item.nombre }}</h3>
+        <p>{{ item.descripcion }}</p>
+        <div class="pase-item-actions">
+          {% if equipado %}
+            <button type="button" class="btn-success btn-small full-width" disabled>✅ Equipado</button>
+          {% elif desbloqueado %}
+            <button type="button" class="btn-primary btn-small full-width" onclick="equiparCosmetico('{{ item.id }}')">✨ Equipar</button>
+          {% else %}
+            <button type="button" class="btn-amber btn-small full-width" onclick="desbloquearCosmetico('{{ item.id }}')">🔓 Desbloquear ({{ item.costo }} 🪙)</button>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECCIÓN 3: HISTORIAL DE PARTIDAS (SOLO ESTA CUENTA) ==================== -->
+<section id="seccion-historial" class="game-section mt-16">
+  <div class="grid-2">
+    <div class="card card-gold">
+      <div class="flex-between card-header-row">
+        <div class="card-header">
+          <span class="step-pill step-gold">📜</span>
+          <h2>Mi Historial de Partidas</h2>
+        </div>
+        <span class="mini-status">{{ comandante.username }}</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sala</th>
+              <th>Rival</th>
+              <th>Resultado</th>
+              <th>Fecha</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in historial %}
+            <tr>
+              <td><strong class="code-chip">{{ h.codigo }}</strong></td>
+              <td>{{ h.rival }}</td>
+              <td>
+                {% if h.desenlace == 'VICTORIA' %}
+                  <span class="result-pill result-win">🏆 Victoria</span>
+                {% elif h.desenlace == 'DERROTA' %}
+                  <span class="result-pill result-loss">💀 Derrota</span>
+                {% else %}
+                  <span class="result-pill result-active">⏳ {{ h.desenlace }}</span>
+                {% endif %}
+              </td>
+              <td class="muted-text">{{ h.fecha }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty-cell">Todavía no has jugado partidas con tu cuenta.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card card-emerald">
+      <div class="card-header">
+        <span class="step-pill step-emerald">💾</span>
+        <h2>Mis Partidas Guardadas</h2>
+      </div>
+      <ul class="lista-simple">
+        {% for g in guardadas %}
+        <li>
+          <span>Sala <strong class="code-chip">{{ g.codigo }}</strong> <span class="mini-status">{{ g.estado }}</span></span>
+          <button class="btn-success btn-small" onclick="reanudarPartida('{{ g.codigo }}')">▶ Reanudar</button>
+        </li>
+        {% else %}
+        <li class="empty-item">No tienes partidas guardadas en disco todavía.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== MODAL RANKING (TROFEO CLICKABLE 🏆) ==================== -->
+<div id="modal-ranking" class="game-modal-backdrop" aria-hidden="true" onclick="cerrarSiFondo(event, 'modal-ranking')">
+  <div class="game-modal card card-gold" role="dialog" aria-modal="true" aria-labelledby="titulo-ranking">
+    <div class="flex-between modal-header">
+      <div class="card-header" style="margin-bottom: 0;">
+        <span class="step-pill step-gold">🏆</span>
+        <h2 id="titulo-ranking">Ranking Global de Comandantes</h2>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <button type="button" class="btn-amber btn-small" onclick="exportarCSV()">📊 Exportar CSV</button>
+        <button type="button" class="btn-close-circle" onclick="cerrarModal('modal-ranking')" aria-label="Cerrar">✕</button>
+      </div>
+    </div>
+
+    <div class="table-wrap mt-12">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Comandante</th>
+            <th>Partidas</th>
+            <th>Victorias</th>
+            <th>Precisión</th>
+            <th>Copas</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in jugadores %}
+          <tr class="{% if j.id == comandante.id %}row-self{% endif %}">
+            <td>
+              {% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}{{ loop.index }}{% endif %}
+            </td>
+            <td>
+              <strong>{{ j.username }}</strong>
+              {% if j.id == comandante.id %}<span class="mini-status">Tú</span>{% endif %}
+            </td>
+            <td>{{ j.partidas_jugadas }}</td>
+            <td><span class="win-pill">{{ j.victorias }}</span></td>
+            <td>{{ j.precision }}%</td>
+            <td>🏆 {{ j.copas }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="empty-cell">Aún no hay comandantes registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PANEL LATERAL MI PERFIL (3 PUNTOS ⋮ A LA DERECHA) ==================== -->
+<div id="drawer-perfil" class="profile-drawer-backdrop" aria-hidden="true" onclick="cerrarSiFondo(event, 'drawer-perfil')">
+  <aside class="profile-drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-perfil">
+    <div class="flex-between drawer-header">
+      <h2 id="titulo-perfil">🎖️ Mi Perfil</h2>
+      <button type="button" class="btn-close-circle" onclick="cerrarModal('drawer-perfil')" aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="commander-profile-box mt-12">
+      <div class="commander-avatar">🎖️</div>
+      <div>
+        <div class="commander-name">{{ comandante.username }}</div>
+        <div class="commander-meta">🪙 <strong id="drawer-monedas">{{ comandante.monedas }}</strong> monedas</div>
+      </div>
+    </div>
+
+    <div class="drawer-stats-grid mt-12">
+      <div class="mini-stat-box">
+        <span class="mini-stat-val">{{ comandante.partidas_jugadas }}</span>
+        <span class="mini-stat-lbl">Partidas</span>
+      </div>
+      <div class="mini-stat-box">
+        <span class="mini-stat-val">{{ comandante.victorias }}</span>
+        <span class="mini-stat-lbl">Victorias</span>
+      </div>
+      <div class="mini-stat-box">
+        <span class="mini-stat-val">{{ comandante.precision }}%</span>
+        <span class="mini-stat-lbl">Precisión</span>
+      </div>
+      <div class="mini-stat-box">
+        <span class="mini-stat-val">{{ comandante.copas }}</span>
+        <span class="mini-stat-lbl">Copas</span>
+      </div>
+    </div>
+
+    <div class="drawer-actions mt-16">
+      <button type="button" class="btn-secondary full-width" onclick="renombrarJugador()">✏️ Cambiar Nombre</button>
+      <button type="button" class="btn-amber full-width" onclick="cerrarSesionGlobal()">🔄 Cambiar de Cuenta / Cerrar Sesión</button>
+      <button type="button" class="btn-ghost full-width" onclick="navegarConCarga('/', 'Volviendo al Menú Principal...')">🏠 Ir al Menú Principal</button>
+    </div>
+
+    <hr class="divider">
+
+    <h3 class="section-subtitle">🛠️ Plantillas de Flota</h3>
+    <div class="form-row mt-8">
+      <input type="text" id="flota-nombre" placeholder="Nombre nueva flota">
+      <input type="number" id="flota-tamano" value="8" min="5" max="12" style="width: 72px;" title="Tamaño NxN">
+    </div>
+    <button type="button" class="btn-primary btn-small full-width" onclick="crearFlotaPersonalizada()">💾 Guardar Flota</button>
+
     <ul class="lista-simple mt-8">
       {% for f in flotas %}
       <li>
-        <span><strong>{{ f.nombre }}</strong> ({{ f.tamano_tablero }}x{{ f.tamano_tablero }})</span>
+        <span>🚢 <strong>{{ f.nombre }}</strong> <span class="size-tag">{{ f.tamano_tablero }}×{{ f.tamano_tablero }}</span></span>
         <button class="btn-danger btn-small" data-id="{{ f.id }}" onclick="eliminarFlota(this.dataset.id)">Borrar</button>
       </li>
       {% endfor %}
     </ul>
-
-    <hr>
-    <h3>Partidas Serializadas (.pkl / .json)</h3>
-    <ul class="lista-simple">
-      {% for g in guardadas %}
-      <li>
-        <span>Sala <strong>{{ g.codigo }}</strong> - {{ g.estado }}</span>
-        <button class="btn-small" onclick="reanudarPartida('{{ g.codigo }}')">Reanudar</button>
-      </li>
-      {% else %}
-      <li>No hay partidas guardadas en disco.</li>
-      {% endfor %}
-    </ul>
-  </section>
+  </aside>
 </div>
 
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 <script>
-async function crearJugador() {
-  const username = document.getElementById("nuevo-username").value;
-  const res = await fetch("/api/jugadores", {
+const lobbyConfig = document.getElementById("lobby-config").dataset;
+const COMANDANTE_ID = Number(lobbyConfig.comandanteId);
+const COMANDANTE_USERNAME = lobbyConfig.comandanteUsername || "";
+let salaEsPrivada = false;
+let barcosEquipadosActual = {
+  destructor: lobbyConfig.eqDestructor || "clasico",
+  submarino: lobbyConfig.eqSubmarino || "clasico",
+  acorazado: lobbyConfig.eqAcorazado || "clasico",
+  portaaviones: lobbyConfig.eqPortaaviones || "clasico",
+};
+let efectoBombaActual = lobbyConfig.efectoBomba || "clasica";
+let tipoBarcoPreview = "destructor";
+let manifiestoGLB = { base: {}, skins: {} };
+
+function resolverGLBEnPase(tipo) {
+  const t = (tipo || "destructor").toLowerCase();
+  return (
+    manifiestoGLB.skins?.pase?.[t] ||
+    manifiestoGLB.skins?.pase?.default ||
+    manifiestoGLB.skins?.clasico?.[t] ||
+    manifiestoGLB.base?.[t] ||
+    manifiestoGLB.base?.default ||
+    null
+  );
+}
+
+function actualizarVisor3DPase() {
+  const url = resolverGLBEnPase(tipoBarcoPreview);
+  const viewer = document.getElementById("pase-model-viewer");
+  const fallback = document.getElementById("pase-css-fallback");
+  const selector = document.getElementById("pase-ship-selector");
+  const preview = document.getElementById("pase-ship-preview");
+  if (!viewer || !fallback) return;
+
+  if (url) {
+    viewer.setAttribute("src", url);
+    viewer.style.display = "block";
+    fallback.style.display = "none";
+    if (selector) selector.style.display = "grid";
+    if (preview) preview.classList.add("has-glb-viewer");
+  } else {
+    viewer.style.display = "none";
+    fallback.style.display = "flex";
+    if (selector) selector.style.display = "none";
+    if (preview) preview.classList.remove("has-glb-viewer");
+  }
+}
+
+function seleccionarPreviewTipo(tipo) {
+  tipoBarcoPreview = tipo;
+  actualizarVisor3DPase();
+}
+
+function cambiarBarcoPreview(tipo, btnEl) {
+  tipoBarcoPreview = tipo;
+  document.querySelectorAll("#pase-ship-selector .ship-mini-btn").forEach((b) => {
+    b.classList.toggle("active", b === btnEl);
+  });
+  actualizarVisor3DPase();
+}
+
+async function cargarManifiestoGLBPase() {
+  try {
+    const res = await fetch("/api/modelos-3d");
+    if (res.ok) {
+      manifiestoGLB = await res.json();
+      actualizarVisor3DPase();
+    }
+  } catch (err) {
+    console.warn("No se pudo cargar /api/modelos-3d:", err);
+  }
+}
+
+const ICONOS_BOMBA = {
+  clasica: "💣",
+  bomba_plasma: "⚡",
+  bomba_meteorito: "☄️",
+  bomba_hielo: "❄️",
+  bomba_arcoiris: "🎆",
+};
+
+function cambiarSeccion(nombre) {
+  ["salas", "pase", "historial"].forEach((sec) => {
+    const el = document.getElementById(`seccion-${sec}`);
+    const tab = document.getElementById(`nav-sec-${sec}`);
+    if (el) el.classList.toggle("active", sec === nombre);
+    if (tab) tab.classList.toggle("active", sec === nombre);
+  });
+}
+
+function abrirModalRanking() {
+  const el = document.getElementById("modal-ranking");
+  if (!el) return;
+  el.classList.add("open");
+  el.setAttribute("aria-hidden", "false");
+}
+
+function abrirPanelPerfil() {
+  const el = document.getElementById("drawer-perfil");
+  if (!el) return;
+  el.classList.add("open");
+  el.setAttribute("aria-hidden", "false");
+}
+
+function cerrarModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove("open");
+  el.setAttribute("aria-hidden", "true");
+}
+
+function cerrarSiFondo(e, id) {
+  if (e.target && e.target.id === id) cerrarModal(id);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    cerrarModal("modal-ranking");
+    cerrarModal("drawer-perfil");
+  }
+});
+
+function seleccionarPrivacidad(privada) {
+  salaEsPrivada = Boolean(privada);
+  document.getElementById("opt-publica").classList.toggle("active", !salaEsPrivada);
+  document.getElementById("opt-privada").classList.toggle("active", salaEsPrivada);
+}
+
+// --- Pase de Batalla: Desbloquear, Equipar y Probar Bomba ---
+function refrescarUIPase(jugador) {
+  barcosEquipadosActual = jugador.barcos_equipados || barcosEquipadosActual;
+  efectoBombaActual = jugador.efecto_bomba || "clasica";
+  const desbloqueados = new Set(jugador.desbloqueados || ["clasica"]);
+
+  ["hud-monedas", "pase-monedas", "drawer-monedas"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(jugador.monedas || 0);
+  });
+
+  const cnt = document.getElementById("pase-desbloqueados-count");
+  if (cnt) cnt.textContent = String(desbloqueados.size);
+
+  actualizarVisor3DPase();
+
+  document.querySelectorAll(".pase-item-card").forEach((card) => {
+    const itemId = card.dataset.itemId;
+    const cat = card.dataset.categoria;
+    const tipoBarco = card.dataset.tipoBarco;
+    const costo = Number(card.dataset.costo || 0);
+    const estaDesbloqueado = desbloqueados.has(itemId);
+    const estaEquipado =
+      (cat === "barco" && tipoBarco && barcosEquipadosActual[tipoBarco] === "pase") ||
+      (cat === "bomba" && efectoBombaActual === itemId);
+
+    card.classList.toggle("is-equipped", estaEquipado);
+    card.classList.toggle("is-unlocked", estaDesbloqueado && !estaEquipado);
+
+    const box = card.querySelector(".pase-item-actions");
+    if (!box) return;
+    if (cat === "barco") {
+      if (estaEquipado) {
+        box.innerHTML = `<button type="button" class="btn-success btn-small full-width" onclick="equiparCosmetico('${itemId}', true)">✅ Equipado (Usar Clásico)</button>`;
+      } else if (estaDesbloqueado) {
+        box.innerHTML = `<button type="button" class="btn-primary btn-small full-width" onclick="equiparCosmetico('${itemId}', false)">✨ Equipar Especial</button>`;
+      } else {
+        box.innerHTML = `<button type="button" class="btn-amber btn-small full-width" onclick="desbloquearCosmetico('${itemId}')">🔓 Desbloquear (${costo} 🪙)</button>`;
+      }
+    } else {
+      if (estaEquipado) {
+        box.innerHTML = `<button type="button" class="btn-success btn-small full-width" disabled>✅ Equipado</button>`;
+      } else if (estaDesbloqueado) {
+        box.innerHTML = `<button type="button" class="btn-primary btn-small full-width" onclick="equiparCosmetico('${itemId}', false)">✨ Equipar</button>`;
+      } else {
+        box.innerHTML = `<button type="button" class="btn-amber btn-small full-width" onclick="desbloquearCosmetico('${itemId}')">🔓 Desbloquear (${costo} 🪙)</button>`;
+      }
+    }
+  });
+}
+
+async function desbloquearCosmetico(itemId) {
+  const res = await fetch("/api/pase-batalla/desbloquear", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username })
+    body: JSON.stringify({ jugador_id: COMANDANTE_ID, item_id: itemId }),
   });
   const data = await res.json();
-  if (!res.ok) return alert(data.error);
-  location.reload();
+  if (!res.ok) return mostrarToast(data.error || "No se pudo desbloquear.", "warning");
+  if (data.item.tipo_barco) tipoBarcoPreview = data.item.tipo_barco;
+  refrescarUIPase(data.jugador);
+  mostrarToast(`🎉 ¡Desbloqueaste y equipaste ${data.item.nombre}!`, "success");
+  if (data.item.categoria === "bomba") probarBombaEnPase();
+}
+
+async function equiparCosmetico(itemId, usarClasico = false) {
+  const res = await fetch("/api/pase-batalla/equipar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jugador_id: COMANDANTE_ID, item_id: itemId, usar_clasico: Boolean(usarClasico) }),
+  });
+  const data = await res.json();
+  if (!res.ok) return mostrarToast(data.error || "No se pudo equipar.", "error");
+  if (data.item.tipo_barco) tipoBarcoPreview = data.item.tipo_barco;
+  refrescarUIPase(data.jugador);
+  const msg = usarClasico ? `🔄 Cambiado a versión clásica` : `✨ Equipado: ${data.item.nombre}`;
+  mostrarToast(msg, "success");
+  if (data.item.categoria === "bomba") probarBombaEnPase();
+}
+
+function probarBombaEnPase() {
+  const target = document.getElementById("pase-bomb-target");
+  if (!target) return;
+  const efecto = efectoBombaActual || "clasica";
+
+  const proj = document.createElement("div");
+  proj.className = `bomb-drop bomb-${efecto}`;
+  proj.textContent = ICONOS_BOMBA[efecto] || "💣";
+  target.appendChild(proj);
+
+  setTimeout(() => {
+    proj.remove();
+    const ring = document.createElement("div");
+    ring.className = `bomb-impact impact-${efecto}`;
+    target.appendChild(ring);
+    setTimeout(() => ring.remove(), 550);
+  }, 340);
+}
+
+// Detectar enlace de invitación (?sala=XXXX) y cargar modelos .glb disponibles
+document.addEventListener("DOMContentLoaded", () => {
+  cargarManifiestoGLBPase();
+  const params = new URLSearchParams(window.location.search);
+  const salaInvitada = (params.get("sala") || "").trim().toUpperCase();
+  if (salaInvitada) {
+    const input = document.getElementById("codigo-unirse");
+    const banner = document.getElementById("invite-alert");
+    const txt = document.getElementById("invite-alert-text");
+    if (input) input.value = salaInvitada;
+    if (txt) {
+      txt.textContent = ` Te invitaron a la sala ${salaInvitada}. Pulsa "Unirse" para entrar como ${COMANDANTE_USERNAME}.`;
+    }
+    if (banner) banner.style.display = "flex";
+  }
+});
+
+async function actualizarSalasPublicas() {
+  try {
+    const res = await fetch("/api/salas/publicas");
+    if (!res.ok) return;
+    const salas = await res.json();
+    const lista = document.getElementById("lista-salas-publicas");
+    const stat = document.getElementById("stat-salas-publicas");
+    if (stat) stat.textContent = String(salas.length);
+    if (!lista) return;
+
+    lista.innerHTML = "";
+    if (salas.length === 0) {
+      const li = document.createElement("li");
+      li.className = "empty-item";
+      li.textContent = "No hay salas públicas disponibles en este momento.";
+      lista.appendChild(li);
+      return;
+    }
+
+    salas.forEach((s) => {
+      const li = document.createElement("li");
+      const info = document.createElement("span");
+      info.innerHTML = `<strong class="code-chip">${s.codigo}</strong> <span class="mini-status">${s.flota}</span> <span class="muted-text">${(s.jugadores || []).join(" vs ")}</span>`;
+      const btn = document.createElement("button");
+      btn.className = "btn-primary btn-small";
+      btn.textContent = "Entrar →";
+      btn.onclick = () => entrarDirecto(s.codigo);
+      li.append(info, btn);
+      lista.appendChild(li);
+    });
+    mostrarToast("Lista de salas públicas actualizada.", "info");
+  } catch (err) {
+    mostrarToast("No se pudieron actualizar las salas públicas.", "error");
+  }
 }
 
 async function renombrarJugador() {
-  const id = document.getElementById("jugador-activo").value;
-  if (!id) return alert("Selecciona un jugador.");
-  const nuevo = prompt("Nuevo nombre para el comandante:");
-  if (!nuevo) return;
-  const res = await fetch(`/api/jugadores/${id}`, {
+  const nuevo = prompt("Nuevo nombre para tu comandante:", COMANDANTE_USERNAME);
+  if (!nuevo || !nuevo.trim()) return;
+  mostrarPantallaCarga("Actualizando nombre de comandante...");
+  const res = await fetch(`/api/jugadores/${COMANDANTE_ID}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: nuevo })
   });
   const data = await res.json();
-  if (!res.ok) return alert(data.error);
-  location.reload();
-}
-
-async function eliminarJugador() {
-  const id = document.getElementById("jugador-activo").value;
-  if (!id || !confirm("¿Eliminar jugador seleccionado?")) return;
-  const res = await fetch(`/api/jugadores/${id}`, { method: "DELETE" });
-  if (!res.ok) return alert("No se pudo eliminar (puede tener partidas asociadas).");
+  if (!res.ok) {
+    ocultarPantallaCarga();
+    return mostrarToast(data.error, "error");
+  }
   location.reload();
 }
 
 async function crearSala() {
-  const jugador_id = document.getElementById("jugador-activo").value;
   const flota_id = document.getElementById("flota-select").value;
-  if (!jugador_id) return alert("Primero registra o selecciona un jugador.");
+  const tipoTexto = salaEsPrivada ? "privada" : "pública";
+  mostrarPantallaCarga(`Desplegando nueva sala ${tipoTexto} 3D...`);
   const res = await fetch("/api/salas", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jugador_id, flota_id })
+    body: JSON.stringify({
+      jugador_id: COMANDANTE_ID,
+      flota_id,
+      es_privada: salaEsPrivada
+    })
   });
   const data = await res.json();
-  if (!res.ok) return alert(data.error);
-  window.location.href = `/sala/${data.codigo}?jugador_id=${jugador_id}`;
+  if (!res.ok) {
+    ocultarPantallaCarga();
+    return mostrarToast(data.error, "error");
+  }
+  window.location.href = `/sala/${data.codigo}?jugador_id=${COMANDANTE_ID}`;
 }
 
 async function unirseSala(codigoParam) {
-  const jugador_id = document.getElementById("jugador-activo").value;
-  const codigo = codigoParam || document.getElementById("codigo-unirse").value.trim().toUpperCase();
-  if (!jugador_id || !codigo) return alert("Selecciona jugador e ingresa el código de sala.");
+  const codigo = (codigoParam || document.getElementById("codigo-unirse").value).trim().toUpperCase();
+  if (!codigo) {
+    return mostrarToast("Ingresa el código de acceso de la sala.", "warning");
+  }
+  mostrarPantallaCarga(`Conectando con la sala ${codigo}...`);
   const res = await fetch(`/api/salas/${codigo}/unirse`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jugador_id })
+    body: JSON.stringify({ jugador_id: COMANDANTE_ID })
   });
   const data = await res.json();
-  if (!res.ok) return alert(data.error);
-  window.location.href = `/sala/${codigo}?jugador_id=${jugador_id}`;
+  if (!res.ok) {
+    ocultarPantallaCarga();
+    return mostrarToast(data.error, "error");
+  }
+  window.location.href = `/sala/${codigo}?jugador_id=${COMANDANTE_ID}`;
 }
 
 function entrarDirecto(codigo) {
@@ -181,39 +846,51 @@ function entrarDirecto(codigo) {
 async function crearFlotaPersonalizada() {
   const nombre = document.getElementById("flota-nombre").value;
   const tamano_tablero = document.getElementById("flota-tamano").value;
+  if (!nombre.trim()) return mostrarToast("Ingresa un nombre para la flota.", "warning");
   const barcos = [
     { tipo: "acorazado", cantidad: 1 },
     { tipo: "submarino", cantidad: 1 },
     { tipo: "destructor", cantidad: 2 }
   ];
+  mostrarPantallaCarga("Guardando plantilla de flota...");
   const res = await fetch("/api/flotas", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ nombre, descripcion: "Flota personalizada", tamano_tablero, barcos })
   });
   const data = await res.json();
-  if (!res.ok) return alert(data.error);
+  if (!res.ok) {
+    ocultarPantallaCarga();
+    return mostrarToast(data.error, "error");
+  }
   location.reload();
 }
 
 async function eliminarFlota(id) {
+  mostrarPantallaCarga("Eliminando plantilla...");
   const res = await fetch(`/api/flotas/${id}`, { method: "DELETE" });
-  if (!res.ok) return alert("Error al eliminar plantilla.");
+  if (!res.ok) {
+    ocultarPantallaCarga();
+    return mostrarToast("Error al eliminar plantilla.", "error");
+  }
   location.reload();
 }
 
 async function reanudarPartida(codigo) {
-  const jugador_id = document.getElementById("jugador-activo").value;
+  mostrarPantallaCarga(`Reanudando partida ${codigo}...`);
   const res = await fetch(`/api/salas/${codigo}/reanudar`, { method: "POST" });
   const data = await res.json();
-  if (!res.ok) return alert(data.error);
-  window.location.href = `/sala/${codigo}?jugador_id=${jugador_id}`;
+  if (!res.ok) {
+    ocultarPantallaCarga();
+    return mostrarToast(data.error, "error");
+  }
+  window.location.href = `/sala/${codigo}?jugador_id=${COMANDANTE_ID}`;
 }
 
 async function exportarCSV() {
   const res = await fetch("/api/exportar-csv", { method: "POST" });
   const data = await res.json();
-  alert(data.mensaje + " (Carpeta: data/output/)");
+  mostrarToast(data.mensaje + " (Carpeta: data/output/)", "success");
 }
 </script>
 {% endblock %}

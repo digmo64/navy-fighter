@@ -1,0 +1,28 @@
+================================================================
+  NAVY FIGHTER - PEGA AQUÍ TUS BARCOS 3D (.glb) DE TRIPO3D
+================================================================
+
+Carpeta: app/views/static/barcos_3d/
+
+Solo necesitas 1 flota especial para todo el Pase de Batalla
+(4 barcos en total, desbloqueables uno por uno del más pequeño
+al más grande):
+
+1. FLOTA ESPECIAL DEL PASE DE BATALLA:
+   Pega tus 4 modelos especiales en:
+   app/views/static/barcos_3d/pase/
+     ├── destructor.glb     (2 casillas · 120 monedas)
+     ├── submarino.glb      (3 casillas · 280 monedas)
+     ├── acorazado.glb      (3 casillas · 480 monedas)
+     └── portaaviones.glb   (4 casillas · 800 monedas)
+
+2. FLOTA CLÁSICA (Gratis / Base — opcional):
+   Si también generas los barcos normales, pégalos en:
+   app/views/static/barcos_3d/clasico/
+     ├── destructor.glb
+     ├── submarino.glb
+     ├── acorazado.glb
+     └── portaaviones.glb
+
+(Si todavía falta algún .glb, el juego usa el bloque 3D actual
+automáticamente sin ningún error.)

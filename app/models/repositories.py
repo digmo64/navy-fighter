@@ -1,6 +1,8 @@
 import json
 from datetime import datetime
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
+from werkzeug.security import generate_password_hash, check_password_hash
 from app.models.db_models import Jugador, PlantillaFlota, PartidaDB, MovimientoDB
 
 
@@ -8,8 +10,9 @@ class JugadorRepository:
     def __init__(self, session: Session):
         self.session = session
 
-    def crear(self, username: str) -> Jugador:
-        jugador = Jugador(username=username.strip())
+    def crear(self, username: str, password: str = "") -> Jugador:
+        password_hash = generate_password_hash(password) if password else ""
+        jugador = Jugador(username=username.strip(), password_hash=password_hash)
         self.session.add(jugador)
         self.session.commit()
         return jugador
@@ -21,7 +24,27 @@ class JugadorRepository:
         return self.session.query(Jugador).filter_by(id=jugador_id).first()
 
     def obtener_por_username(self, username: str) -> Jugador | None:
-        return self.session.query(Jugador).filter_by(username=username.strip()).first()
+        limpio = username.strip()
+        return (
+            self.session.query(Jugador)
+            .filter(func.lower(Jugador.username) == limpio.lower())
+            .first()
+        )
+
+    def autenticar(self, username: str, password: str) -> Jugador:
+        jugador = self.obtener_por_username(username)
+        if not jugador:
+            raise ValueError("Comandante no encontrado. Regístrate primero.")
+        if not jugador.password_hash:
+            # Cuenta antigua creada antes de habilitar contraseñas: se guarda su clave al primer acceso
+            if len(password) < 4:
+                raise ValueError("Establece una contraseña de al menos 4 caracteres para proteger tu cuenta.")
+            jugador.password_hash = generate_password_hash(password)
+            self.session.commit()
+            return jugador
+        if not check_password_hash(jugador.password_hash, password):
+            raise ValueError("Contraseña incorrecta.")
+        return jugador
 
     def actualizar_nombre(self, jugador_id: int, nuevo_username: str) -> Jugador:
         jugador = self.obtener_por_id(jugador_id)
@@ -55,6 +78,70 @@ class JugadorRepository:
                     if ganador_id == jid:
                         j.victorias += 1
         self.session.commit()
+
+    def sumar_monedas(self, jugador_id: int, cantidad: int) -> Jugador | None:
+        jugador = self.obtener_por_id(jugador_id)
+        if not jugador:
+            return None
+        jugador.monedas = (jugador.monedas or 0) + int(cantidad)
+        self.session.commit()
+        return jugador
+
+    def desbloquear_cosmetico(
+        self,
+        jugador_id: int,
+        item_id: str,
+        costo: int,
+        categoria: str,
+        tipo_barco: str | None = None,
+    ) -> Jugador:
+        jugador = self.obtener_por_id(jugador_id)
+        if not jugador:
+            raise ValueError("Comandante no encontrado.")
+        desbloqueados = jugador.obtener_desbloqueados()
+        if item_id in desbloqueados:
+            raise ValueError("Ya tienes desbloqueado este elemento del Pase de Batalla.")
+        saldo = jugador.monedas or 0
+        if saldo < costo:
+            raise ValueError(f"Te faltan {costo - saldo} monedas para desbloquearlo.")
+        jugador.monedas = saldo - costo
+        desbloqueados.append(item_id)
+        jugador.desbloqueados_json = json.dumps(desbloqueados, ensure_ascii=False)
+        if categoria == "barco" and tipo_barco:
+            equipados = jugador.obtener_barcos_equipados()
+            equipados[tipo_barco] = "pase"
+            jugador.barcos_equipados_json = json.dumps(equipados, ensure_ascii=False)
+        elif categoria == "bomba":
+            jugador.efecto_bomba = item_id
+        self.session.commit()
+        return jugador
+
+    def equipar_cosmetico(
+        self,
+        jugador_id: int,
+        item_id: str,
+        categoria: str,
+        tipo_barco: str | None = None,
+        usar_clasico: bool = False,
+    ) -> Jugador:
+        jugador = self.obtener_por_id(jugador_id)
+        if not jugador:
+            raise ValueError("Comandante no encontrado.")
+        if categoria == "barco" and tipo_barco:
+            equipados = jugador.obtener_barcos_equipados()
+            if usar_clasico:
+                equipados[tipo_barco] = "clasico"
+            else:
+                if item_id not in jugador.obtener_desbloqueados():
+                    raise ValueError("Primero debes desbloquear este barco en el Pase de Batalla.")
+                equipados[tipo_barco] = "pase"
+            jugador.barcos_equipados_json = json.dumps(equipados, ensure_ascii=False)
+        elif categoria == "bomba":
+            if item_id not in jugador.obtener_desbloqueados():
+                raise ValueError("Primero debes desbloquear este efecto en el Pase de Batalla.")
+            jugador.efecto_bomba = item_id
+        self.session.commit()
+        return jugador
 
 
 class FlotaRepository:
@@ -139,3 +226,12 @@ class PartidaRepository:
 
     def listar_historial(self, limite: int = 15) -> list[PartidaDB]:
         return self.session.query(PartidaDB).order_by(PartidaDB.id.desc()).limit(limite).all()
+
+    def listar_historial_por_jugador(self, jugador_id: int, limite: int = 20) -> list[PartidaDB]:
+        return (
+            self.session.query(PartidaDB)
+            .filter(or_(PartidaDB.jugador1_id == jugador_id, PartidaDB.jugador2_id == jugador_id))
+            .order_by(PartidaDB.id.desc())
+            .limit(limite)
+            .all()
+        )
