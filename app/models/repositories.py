@@ -36,7 +36,6 @@ class JugadorRepository:
         if not jugador:
             raise ValueError("Comandante no encontrado. Regístrate primero.")
         if not jugador.password_hash:
-            # Cuenta antigua creada antes de habilitar contraseñas: se guarda su clave al primer acceso
             if len(password) < 4:
                 raise ValueError("Establece una contraseña de al menos 4 caracteres para proteger tu cuenta.")
             jugador.password_hash = generate_password_hash(password)
@@ -86,6 +85,22 @@ class JugadorRepository:
         jugador.monedas = (jugador.monedas or 0) + int(cantidad)
         self.session.commit()
         return jugador
+
+    def actualizar_copas(self, jugador_id: int, delta: int) -> Jugador | None:
+        jugador = self.obtener_por_id(jugador_id)
+        if not jugador:
+            return None
+        jugador.copas = max(0, (jugador.copas or 0) + int(delta))
+        self.session.commit()
+        return jugador
+
+    def listar_ranking_copas(self, limite: int = 20) -> list[Jugador]:
+        return (
+            self.session.query(Jugador)
+            .order_by(Jugador.copas.desc(), Jugador.victorias.desc(), Jugador.id.asc())
+            .limit(limite)
+            .all()
+        )
 
     def desbloquear_cosmetico(
         self,

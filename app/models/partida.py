@@ -13,12 +13,14 @@ class PartidaJuego:
         tamano_tablero: int,
         config_barcos: list[dict],
         es_privada: bool = False,
+        es_copas: bool = False,
     ):
         self.codigo = codigo
         self.nombre_flota = nombre_flota
         self.tamano_tablero = tamano_tablero
         self.config_barcos = config_barcos
         self.es_privada = bool(es_privada)
+        self.es_copas = bool(es_copas)
         self.jugadores: dict[int, str] = {}
         self.tableros: dict[int, Tablero] = {}
         self.flotas_listas: dict[int, bool] = {}
@@ -172,6 +174,7 @@ class PartidaJuego:
         return {
             "codigo": self.codigo,
             "es_privada": getattr(self, "es_privada", False),
+            "es_copas": getattr(self, "es_copas", False),
             "estado": self.estado.nombre,
             "tamano_tablero": self.tamano_tablero,
             "nombre_flota": self.nombre_flota,

@@ -1,4 +1,4 @@
-"""Catálogo del Pase de Batalla: 1 flota especial desbloqueable barco por barco + efectos de caída de bomba."""
+"""Catálogo del Pase de Batalla: 1 flota especial desbloqueable barco por barco + efectos de caída de bomba + Ligas de Copas."""
 
 CATALOGO_PASE_BATALLA = [
     {
@@ -104,3 +104,40 @@ MONEDAS_POR_TICK = 2
 SEGUNDOS_POR_TICK = 5.0
 MONEDAS_POR_VICTORIA = 60
 TIMEOUT_RECONEXION_SEGUNDOS = 40
+
+COPAS_POR_VICTORIA = 30
+COPAS_POR_DERROTA = -15
+
+LIGAS_COPAS = [
+    {"id": "grumete", "nombre": "Grumete de Puerto", "min": 0, "max": 99, "icono": "⚓", "color": "#94a3b8"},
+    {"id": "teniente", "nombre": "Teniente de Navío", "min": 100, "max": 249, "icono": "🧭", "color": "#38bdf8"},
+    {"id": "capitan", "nombre": "Capitán de Fragata", "min": 250, "max": 499, "icono": "🚢", "color": "#34d399"},
+    {"id": "contralmirante", "nombre": "Contralmirante", "min": 500, "max": 899, "icono": "🎖️", "color": "#f59e0b"},
+    {"id": "almirante", "nombre": "Gran Almirante", "min": 900, "max": None, "icono": "👑", "color": "#f43f5e"},
+]
+
+
+def calcular_liga_copas(copas: int) -> dict:
+    puntos = max(0, int(copas or 0))
+    actual = LIGAS_COPAS[0]
+    siguiente = None
+    for idx, liga in enumerate(LIGAS_COPAS):
+        if liga["max"] is None or puntos <= liga["max"]:
+            actual = liga
+            siguiente = LIGAS_COPAS[idx + 1] if idx + 1 < len(LIGAS_COPAS) else None
+            break
+
+    if siguiente:
+        rango = max(1, siguiente["min"] - actual["min"])
+        progreso = min(100, int(((puntos - actual["min"]) / rango) * 100))
+        faltan = max(0, siguiente["min"] - puntos)
+    else:
+        progreso = 100
+        faltan = 0
+
+    return {
+        "actual": actual,
+        "siguiente": siguiente,
+        "progreso": progreso,
+        "faltan": faltan,
+    }
