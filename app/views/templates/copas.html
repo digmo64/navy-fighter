@@ -3,13 +3,69 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Navy Fighter · Copas</title>
+  <title>Navy Fighter · Arena de Copas</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    html, body.copas-page {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: #060d1a;
+    }
+
+    .copas-fondo {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      object-position: center;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .copas-sombra {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 25%, rgba(6, 13, 26, 0.42) 0%, rgba(6, 13, 26, 0.88) 90%);
+      backdrop-filter: blur(2px);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .copas-canvas {
+      position: relative;
+      z-index: 2;
+      align-items: flex-start;
+      padding: 4.5rem 1.25rem 2.5rem;
+      overflow-y: auto;
+      background: transparent !important;
+    }
+
+    .copas-page .card {
+      background: rgba(11, 20, 38, 0.84);
+      backdrop-filter: blur(8px);
+    }
+
+    .liga-card-item {
+      text-align: center;
+      padding: 1rem;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .liga-card-actual {
+      border: 1px solid #38bdf8;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+    }
+    .liga-card-inactiva {
+      opacity: 0.86;
+    }
+  </style>
 </head>
-<body class="blank-screen-page" data-page="copas">
+<body class="blank-screen-page copas-page" data-page="copas">
   <!-- Pantalla de Carga Animada -->
   <div id="loading-screen" class="loading-overlay" aria-hidden="false">
     <div class="loader-card">
@@ -33,18 +89,200 @@
     </div>
   </div>
 
-  <!-- Sección en blanco lista para el modo de juego Copas -->
-  <div class="blank-top-action">
+  <!-- Imagen de fondo de la Arena de Copas -->
+  <img
+    src="{{ url_for('static', filename='img/copas.png') }}"
+    data-jpg="{{ url_for('static', filename='img/copas.jpg') }}"
+    data-jpeg="{{ url_for('static', filename='img/copas.jpeg') }}"
+    alt="Arena de Copas Navy Fighter 3D"
+    class="copas-fondo"
+    onerror="if(!this.dataset.t){this.dataset.t='1';this.src=this.dataset.jpg;}else if(this.dataset.t==='1'){this.dataset.t='2';this.src=this.dataset.jpeg;}else{this.style.display='none';}"
+  >
+  <div class="copas-sombra" aria-hidden="true"></div>
+
+  <div class="blank-top-action" style="z-index: 10;">
     <button type="button" class="btn-blank-back" onclick="navegarConCarga('/jugar', 'Volviendo al panel de Jugar...')">
       ← Volver a Jugar
     </button>
   </div>
 
-  <main class="blank-section-canvas">
-    <!-- Aquí podrás añadir el modo de juego "Copas" próximamente -->
+  <main class="blank-section-canvas copas-canvas">
+    <div class="container" style="max-width: 1100px; width: 100%; margin: 0 auto;">
+      <!-- Tarjeta Principal de Liga -->
+      <div class="card card-gold">
+        <div class="flex-between" style="flex-wrap: wrap; gap: 1.25rem;">
+          <div>
+            <span class="hero-eyebrow">🏆 MODO COMPETITIVO CLASIFICATORIO</span>
+            <h1 style="font-family: 'Orbitron', sans-serif; font-size: 1.65rem; margin: 0.4rem 0;">
+              {{ datos_copas.liga.actual.icono }} Liga {{ datos_copas.liga.actual.nombre }}
+            </h1>
+            <p class="muted-text" style="margin: 0;">
+              Comandante <strong>{{ comandante.username }}</strong> ·
+              <strong class="coin-highlight">{{ comandante.copas }} 🏆</strong> ·
+              Victoria: <strong style="color: #4ade80;">+{{ datos_copas.copas_victoria }} 🏆</strong> |
+              Derrota: <strong style="color: #f87171;">{{ datos_copas.copas_derrota }} 🏆</strong>
+            </p>
+
+            <div style="margin-top: 0.9rem; max-width: 420px;">
+              <div class="flex-between" style="font-size: 0.82rem; margin-bottom: 0.3rem;">
+                <span>Progreso de división</span>
+                {% if datos_copas.liga.siguiente %}
+                  <span>Faltan {{ datos_copas.liga.faltan }} 🏆 para {{ datos_copas.liga.siguiente.nombre }}</span>
+                {% else %}
+                  <span>¡División máxima alcanzada!</span>
+                {% endif %}
+              </div>
+              <div style="height: 10px; background: rgba(6,13,26,0.85); border-radius: 999px; overflow: hidden; border: 1px solid rgba(251,191,36,0.35);">
+                <div
+                  id="barra-progreso-liga"
+                  data-progreso="{{ datos_copas.liga.progreso }}"
+                  style="width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #f59e0b); transition: width 0.4s ease;"
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="min-width: 240px;">
+            <button type="button" id="btn-buscar-copas" class="btn-start-gold full-width" onclick="buscarDueloCopas()">
+              ⚔️ Buscar Duelo de Copas
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Divisiones -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.85rem; margin-top: 1rem;">
+        {% for liga in datos_copas.ligas %}
+        {% set es_actual = (liga.id == datos_copas.liga.actual.id) %}
+        <div class="card liga-card-item {{ 'card-cyan liga-card-actual' if es_actual else 'liga-card-inactiva' }}">
+          <div style="font-size: 1.75rem;">{{ liga.icono }}</div>
+          <div style="font-weight: 800; margin-top: 0.25rem;">{{ liga.nombre }}</div>
+          <div class="muted-text" style="font-size: 0.82rem; margin-top: 0.2rem;">
+            {{ liga.min }}{{ ' - ' ~ liga.max if liga.max is not none else '+' }} 🏆
+          </div>
+          {% if es_actual %}
+            <span class="mini-status" style="display: inline-block; margin-top: 0.45rem;">Tu Liga Actual</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Arenas Activas y Top Copas -->
+      <div class="grid-2 mt-16">
+        <div class="card card-cyan">
+          <div class="card-header">
+            <span class="step-pill step-cyan">📡</span>
+            <h2>Arenas de Copas Activas</h2>
+          </div>
+          <ul class="lista-simple">
+            {% for s in datos_copas.salas_copas %}
+              <li>
+                <span>
+                  <strong class="code-chip">{{ s.codigo }}</strong>
+                  <span class="mini-status">{{ s.flota }}</span>
+                  <span class="muted-text">{{ s.jugadores | join(' vs ') }}</span>
+                </span>
+                {% if s.estado == 'ESPERANDO_RIVAL' and comandante.username not in s.jugadores %}
+                  <button
+                    type="button"
+                    class="btn-primary btn-small"
+                    data-codigo="{{ s.codigo }}"
+                    onclick="unirseArenaCopas(this.dataset.codigo)"
+                  >
+                    Desafiar →
+                  </button>
+                {% else %}
+                  <span class="mini-status">{{ s.estado }}</span>
+                {% endif %}
+              </li>
+            {% else %}
+              <li class="empty-item">No hay arenas abiertas ahora. Pulsa "Buscar Duelo de Copas" para iniciar una.</li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        <div class="card card-gold">
+          <div class="card-header">
+            <span class="step-pill step-gold">👑</span>
+            <h2>Clasificación de Copas</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Comandante</th>
+                  <th>Victorias</th>
+                  <th>Copas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for j in datos_copas.ranking %}
+                <tr class="{% if j.id == comandante.id %}row-self{% endif %}">
+                  <td>{% if loop.index == 1 %}🥇{% elif loop.index == 2 %}🥈{% elif loop.index == 3 %}🥉{% else %}{{ loop.index }}{% endif %}</td>
+                  <td><strong>{{ j.username }}</strong></td>
+                  <td><span class="win-pill">{{ j.victorias }}</span></td>
+                  <td><strong>🏆 {{ j.copas }}</strong></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 
   <div id="toast-container"></div>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/audio.js') }}"></script>
+  <script>
+    const JUGADOR_ID = Number("{{ comandante.id }}");
+
+    const barraLiga = document.getElementById("barra-progreso-liga");
+    if (barraLiga) {
+      barraLiga.style.width = `${barraLiga.dataset.progreso || 0}%`;
+    }
+
+    async function buscarDueloCopas() {
+      mostrarPantallaCarga("Buscando rival en la Arena de Copas...");
+      try {
+        const res = await fetch("/api/copas/emparejar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jugador_id: JUGADOR_ID })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          ocultarPantallaCarga();
+          return mostrarToast(data.error || "No se pudo iniciar el duelo.", "error");
+        }
+        window.location.href = `/sala/${data.codigo}?jugador_id=${JUGADOR_ID}`;
+      } catch (err) {
+        ocultarPantallaCarga();
+        mostrarToast("Error de conexión con el servidor.", "error");
+      }
+    }
+
+    async function unirseArenaCopas(codigo) {
+      mostrarPantallaCarga(`Entrando a la arena ${codigo}...`);
+      try {
+        const res = await fetch(`/api/salas/${codigo}/unirse`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jugador_id: JUGADOR_ID })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          ocultarPantallaCarga();
+          return mostrarToast(data.error || "No fue posible unirse.", "error");
+        }
+        window.location.href = `/sala/${codigo}?jugador_id=${JUGADOR_ID}`;
+      } catch (err) {
+        ocultarPantallaCarga();
+        mostrarToast("Error de conexión con el servidor.", "error");
+      }
+    }
+  </script>
 </body>
 </html>

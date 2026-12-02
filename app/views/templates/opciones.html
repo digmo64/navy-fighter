@@ -4,12 +4,55 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Navy Fighter · Opciones</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    html, body.opciones-page {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: #060d1a;
+    }
+
+    .opciones-fondo {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      object-position: center;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .opciones-sombra {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 30%, rgba(6, 13, 26, 0.38) 0%, rgba(6, 13, 26, 0.86) 90%);
+      backdrop-filter: blur(2px);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .opciones-canvas {
+      position: relative;
+      z-index: 2;
+      align-items: flex-start;
+      padding: 4.5rem 1.25rem 2.5rem;
+      overflow-y: auto;
+      background: transparent !important;
+    }
+
+    .opciones-page .card {
+      background: rgba(11, 20, 38, 0.84);
+      backdrop-filter: blur(8px);
+    }
+  </style>
 </head>
-<body class="blank-screen-page" data-page="opciones">
+<body class="blank-screen-page opciones-page" data-page="opciones">
   <!-- Pantalla de Carga Animada -->
   <div id="loading-screen" class="loading-overlay" aria-hidden="false">
     <div class="loader-card">
@@ -33,18 +76,216 @@
     </div>
   </div>
 
-  <!-- Sección en blanco lista para tus opciones futuras -->
-  <div class="blank-top-action">
+  <!-- Misma imagen de portada que en Inicio -->
+  <img
+    src="{{ url_for('static', filename='img/portada.png') }}"
+    data-jpg="{{ url_for('static', filename='img/portada.jpg') }}"
+    data-jpeg="{{ url_for('static', filename='img/portada.jpeg') }}"
+    alt="Portada Navy Fighter 3D"
+    class="opciones-fondo"
+    onerror="if(!this.dataset.t){this.dataset.t='1';this.src=this.dataset.jpg;}else if(this.dataset.t==='1'){this.dataset.t='2';this.src=this.dataset.jpeg;}else{this.style.display='none';}"
+  >
+  <div class="opciones-sombra" aria-hidden="true"></div>
+
+  <div class="blank-top-action" style="z-index: 10;">
     <button type="button" class="btn-blank-back" onclick="navegarConCarga('/', 'Volviendo al menú principal...')">
       ← Volver
     </button>
   </div>
 
-  <main class="blank-section-canvas">
-    <!-- Aquí podrás añadir las opciones del juego cuando quieras -->
+  <main class="blank-section-canvas opciones-canvas">
+    <div class="container" style="max-width: 900px; width: 100%; margin: 0 auto;">
+      <div class="card card-cyan">
+        <div class="card-header">
+          <span class="step-pill step-cyan">⚙️</span>
+          <h1 style="font-family: 'Orbitron', sans-serif; font-size: 1.45rem; margin: 0;">Opciones del Juego</h1>
+        </div>
+        <p class="muted-text" style="margin-top: 0;">
+          Configura la música del menú y combate, los efectos de explosión/agua y el rendimiento 3D.
+        </p>
+
+        <div class="grid-2 mt-16">
+          <!-- Música y Efectos Sonoros -->
+          <div class="subpanel">
+            <p class="subpanel-title">🎵 Música y Efectos de Sonido</p>
+
+            <label class="flex-between mt-12" style="cursor: pointer;">
+              <span>Música de fondo (Menú y Batalla)</span>
+              <input type="checkbox" id="opt-musica" style="width: 18px; height: 18px;">
+            </label>
+
+            <label class="mt-12" for="opt-vol-musica">
+              Volumen de música: <strong id="lbl-vol-musica">45%</strong>
+            </label>
+            <input type="range" id="opt-vol-musica" min="0" max="100" value="45" style="width: 100%;">
+
+            <label class="flex-between mt-12" style="cursor: pointer;">
+              <span>Efectos de sonido (Explosiones y Agua)</span>
+              <input type="checkbox" id="opt-sonido" style="width: 18px; height: 18px;">
+            </label>
+
+            <label class="mt-12" for="opt-volumen">
+              Volumen de efectos (SFX): <strong id="lbl-volumen">80%</strong>
+            </label>
+            <input type="range" id="opt-volumen" min="0" max="100" value="80" style="width: 100%;">
+
+            <label class="flex-between mt-12" style="cursor: pointer;">
+              <span>Pulso de sonar en radar</span>
+              <input type="checkbox" id="opt-sonar" style="width: 18px; height: 18px;">
+            </label>
+
+            <div class="form-row mt-12" style="flex-wrap: wrap;">
+              <button type="button" class="btn-amber btn-small" onclick="probarSfx('explosion')">💥 Explosión</button>
+              <button type="button" class="btn-primary btn-small" onclick="probarSfx('agua')">🌊 Agua</button>
+              <button type="button" class="btn-secondary btn-small" onclick="probarSfx('sonar')">📡 Sonar</button>
+              <button type="button" class="btn-secondary btn-small" onclick="probarMusica('combate')">⚔️ Música Batalla</button>
+              <button type="button" class="btn-secondary btn-small" onclick="probarMusica('menu')">🎵 Música Menú</button>
+            </div>
+          </div>
+
+          <!-- Gráficos 3D y Combate -->
+          <div class="subpanel">
+            <p class="subpanel-title">🧊 Gráficos 3D y Combate</p>
+
+            <label class="mt-12" for="opt-calidad">Calidad del motor 3D:</label>
+            <select id="opt-calidad">
+              <option value="alta">Alta (Sombras y detalles completos)</option>
+              <option value="media">Media (Equilibrada)</option>
+              <option value="baja">Baja (Máximo rendimiento)</option>
+            </select>
+
+            <label class="flex-between mt-12" style="cursor: pointer;">
+              <span>Vibración de cámara al impactar</span>
+              <input type="checkbox" id="opt-vibracion" style="width: 18px; height: 18px;">
+            </label>
+
+            <label class="flex-between mt-12" style="cursor: pointer;">
+              <span>Efectos de caída de bomba</span>
+              <input type="checkbox" id="opt-bombas" style="width: 18px; height: 18px;">
+            </label>
+
+            <label class="flex-between mt-12" style="cursor: pointer;">
+              <span>Coordenadas visibles (A1-H8)</span>
+              <input type="checkbox" id="opt-coords" style="width: 18px; height: 18px;">
+            </label>
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="flex-between" style="flex-wrap: wrap; gap: 0.75rem;">
+          <button type="button" class="btn-amber" onclick="restablecerOpciones()">↺ Restablecer Valores</button>
+          <button type="button" class="btn-success" onclick="guardarOpciones()">💾 Guardar Configuración</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <div id="toast-container"></div>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/audio.js') }}"></script>
+  <script>
+    const OPCIONES_KEY = "navy_fighter_opciones";
+    const OPCIONES_DEFECTO = {
+      sonidoActivo: true,
+      volumenSfx: 80,
+      musicaActiva: true,
+      volumenMusica: 45,
+      sonarActivo: true,
+      calidad3d: "alta",
+      vibracionCamara: true,
+      animacionesBomba: true,
+      coordenadas: true,
+    };
+
+    function leerOpcionesGuardadas() {
+      try {
+        return { ...OPCIONES_DEFECTO, ...JSON.parse(localStorage.getItem(OPCIONES_KEY) || "{}") };
+      } catch {
+        return { ...OPCIONES_DEFECTO };
+      }
+    }
+
+    function pintarOpciones(cfg) {
+      document.getElementById("opt-musica").checked = cfg.musicaActiva;
+      document.getElementById("opt-vol-musica").value = cfg.volumenMusica;
+      document.getElementById("lbl-vol-musica").textContent = `${cfg.volumenMusica}%`;
+      document.getElementById("opt-sonido").checked = cfg.sonidoActivo;
+      document.getElementById("opt-volumen").value = cfg.volumenSfx;
+      document.getElementById("lbl-volumen").textContent = `${cfg.volumenSfx}%`;
+      document.getElementById("opt-sonar").checked = cfg.sonarActivo;
+      document.getElementById("opt-calidad").value = cfg.calidad3d;
+      document.getElementById("opt-vibracion").checked = cfg.vibracionCamara;
+      document.getElementById("opt-bombas").checked = cfg.animacionesBomba;
+      document.getElementById("opt-coords").checked = cfg.coordenadas;
+    }
+
+    function capturarOpciones() {
+      return {
+        musicaActiva: document.getElementById("opt-musica").checked,
+        volumenMusica: Number(document.getElementById("opt-vol-musica").value),
+        sonidoActivo: document.getElementById("opt-sonido").checked,
+        volumenSfx: Number(document.getElementById("opt-volumen").value),
+        sonarActivo: document.getElementById("opt-sonar").checked,
+        calidad3d: document.getElementById("opt-calidad").value,
+        vibracionCamara: document.getElementById("opt-vibracion").checked,
+        animacionesBomba: document.getElementById("opt-bombas").checked,
+        coordenadas: document.getElementById("opt-coords").checked,
+      };
+    }
+
+    function guardarOpciones() {
+      const cfg = capturarOpciones();
+      localStorage.setItem(OPCIONES_KEY, JSON.stringify(cfg));
+      window.NavyOpciones = cfg;
+      if (window.NavyAudio) {
+        if (cfg.musicaActiva) window.NavyAudio.iniciarMusica("menu");
+        else window.NavyAudio.detenerMusica();
+      }
+      mostrarToast("Configuración de audio y video guardada.", "success");
+    }
+
+    function restablecerOpciones() {
+      localStorage.setItem(OPCIONES_KEY, JSON.stringify(OPCIONES_DEFECTO));
+      pintarOpciones(OPCIONES_DEFECTO);
+      if (window.NavyAudio) window.NavyAudio.iniciarMusica("menu");
+      mostrarToast("Opciones restablecidas por defecto.", "info");
+    }
+
+    function probarSfx(tipo) {
+      const cfg = capturarOpciones();
+      localStorage.setItem(OPCIONES_KEY, JSON.stringify(cfg));
+      if (!cfg.sonidoActivo || cfg.volumenSfx <= 0) {
+        return mostrarToast("Activa los efectos de sonido o sube el volumen.", "warning");
+      }
+      if (!window.NavyAudio) return;
+      if (tipo === "explosion") window.NavyAudio.explosion();
+      else if (tipo === "agua") window.NavyAudio.agua();
+      else window.NavyAudio.sonar(true);
+    }
+
+    function probarMusica(modo) {
+      const cfg = capturarOpciones();
+      localStorage.setItem(OPCIONES_KEY, JSON.stringify(cfg));
+      if (!cfg.musicaActiva || cfg.volumenMusica <= 0) {
+        return mostrarToast("Activa la música de fondo o sube su volumen.", "warning");
+      }
+      if (window.NavyAudio) {
+        window.NavyAudio.asegurarContexto();
+        window.NavyAudio.iniciarMusica(modo);
+        mostrarToast(`Reproduciendo música de ${modo === "combate" ? "batalla" : "menú"}.`, "info");
+      }
+    }
+
+    document.getElementById("opt-volumen").addEventListener("input", (e) => {
+      document.getElementById("lbl-volumen").textContent = `${e.target.value}%`;
+    });
+
+    document.getElementById("opt-vol-musica").addEventListener("input", (e) => {
+      document.getElementById("lbl-vol-musica").textContent = `${e.target.value}%`;
+    });
+
+    pintarOpciones(leerOpcionesGuardadas());
+  </script>
 </body>
 </html>
