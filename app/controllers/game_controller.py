@@ -15,6 +15,10 @@ from app.models.cosmeticos import (
     SEGUNDOS_POR_TICK,
     MONEDAS_POR_VICTORIA,
     TIMEOUT_RECONEXION_SEGUNDOS,
+    COPAS_POR_VICTORIA,
+    COPAS_POR_DERROTA,
+    LIGAS_COPAS,
+    calcular_liga_copas,
 )
 from app.controllers.concurrency import MonitorSalasThread, ExportadorCSVWorker
 
@@ -157,7 +161,15 @@ class GameController:
             db_session.remove()
 
     # --- GESTIÓN DE SALAS MULTIJUGADOR ---
-    def crear_sala(self, jugador_id: int, flota_id: int, es_privada: bool = False) -> dict:
+    def crear_sala(
+        self,
+        jugador_id: int,
+        flota_id: int,
+        es_privada: bool = False,
+        es_copas: bool = False,
+    ) -> dict:
+        if es_copas:
+            es_privada = False
         session = db_session()
         try:
             jugador = JugadorRepository(session).obtener_por_id(jugador_id)
@@ -174,6 +186,7 @@ class GameController:
                     tamano_tablero=flota_dict["tamano_tablero"],
                     config_barcos=flota_dict["barcos"],
                     es_privada=bool(es_privada),
+                    es_copas=bool(es_copas),
                 )
                 partida.registrar_jugador(jugador.id, jugador.username)
                 self.salas_activas[codigo] = partida
@@ -184,7 +197,7 @@ class GameController:
             db_session.remove()
 
     def _registrar_victoria_y_recompensa(self, partida: PartidaJuego) -> int:
-        """Persiste el resultado final y otorga la recompensa de monedas una sola vez."""
+        """Persiste el resultado final y otorga monedas (y copas si es sala competitiva) una sola vez."""
         partida._asegurar_campos_presencia()
         if partida.estado.nombre != "FINALIZADO" or partida.recompensa_victoria_pagada:
             return 0
@@ -205,6 +218,20 @@ class GameController:
                 partida.registrar_evento(
                     f"🪙 {ganador_nombre} recibió +{MONEDAS_POR_VICTORIA} monedas por la victoria."
                 )
+
+                if getattr(partida, "es_copas", False):
+                    j_repo.actualizar_copas(ganador_id, COPAS_POR_VICTORIA)
+                    partida.registrar_evento(
+                        f"🏆 {ganador_nombre} ganó +{COPAS_POR_VICTORIA} copas en Liga."
+                    )
+                    perdedor_id = next((pid for pid in jugadores_ids if pid != ganador_id), None)
+                    if perdedor_id:
+                        j_repo.actualizar_copas(perdedor_id, COPAS_POR_DERROTA)
+                        perdedor_nombre = partida.jugadores.get(perdedor_id, "Rival")
+                        partida.registrar_evento(
+                            f"📉 {perdedor_nombre} perdió {abs(COPAS_POR_DERROTA)} copas."
+                        )
+
                 return MONEDAS_POR_VICTORIA
             return 0
         finally:
@@ -216,14 +243,12 @@ class GameController:
         if partida.estado.nombre not in ("DESPLIEGUE", "EN_CURSO"):
             return False
 
-        # Si nadie quedó en la sala, se cierra la partida sin posibilidad de reconexión
         if not partida.hay_algun_jugador_en_sala():
             from app.models.estados import EstadoFinalizado
             partida.registrar_evento("🚫 Ambos comandantes abandonaron la batalla. Sala cerrada.")
             partida.cambiar_estado(EstadoFinalizado())
             return True
 
-        # Si un jugador lleva >= 40s desconectado y el otro sigue dentro, gana quien permaneció
         ahora = time.time()
         for jid, desde in list(partida.desconectado_desde.items()):
             if (ahora - desde) >= TIMEOUT_RECONEXION_SEGUNDOS:
@@ -305,6 +330,7 @@ class GameController:
                     encontrada = {
                         "codigo": partida.codigo,
                         "estado": partida.estado.nombre,
+                        "es_copas": getattr(partida, "es_copas", False),
                         "rival": partida.jugadores.get(rival_id, "Rival") if rival_id else "Rival",
                         "segundos_restantes": restantes if restantes is not None else TIMEOUT_RECONEXION_SEGUNDOS,
                     }
@@ -312,6 +338,66 @@ class GameController:
         for p in finalizadas:
             self._registrar_victoria_y_recompensa(p)
         return encontrada
+
+    # --- MODO COMPETITIVO DE COPAS ---
+    def buscar_o_crear_sala_copas(self, jugador_id: int) -> dict:
+        codigo_abierto = None
+        vista_propia_en_espera = None
+        with self._lock:
+            for p in self.salas_activas.values():
+                if getattr(p, "es_copas", False) and p.estado.nombre == "ESPERANDO_RIVAL":
+                    if jugador_id in p.jugadores:
+                        vista_propia_en_espera = p.serializar_vista(jugador_id)
+                        break
+                    if len(p.jugadores) == 1:
+                        codigo_abierto = p.codigo
+                        break
+
+        if vista_propia_en_espera:
+            return vista_propia_en_espera
+
+        if codigo_abierto:
+            return self.unirse_sala(codigo_abierto, jugador_id)
+
+        flotas = self.listar_flotas()
+        if not flotas:
+            raise ValueError("No hay plantillas de flota disponibles.")
+        flota_estandar = next((f for f in flotas if f["tamano_tablero"] == 8), flotas[0])
+        return self.crear_sala(jugador_id, flota_estandar["id"], es_privada=False, es_copas=True)
+
+    def obtener_datos_copas(self, jugador_id: int) -> dict:
+        jugador = self.obtener_jugador(jugador_id)
+        if not jugador:
+            raise ValueError("Comandante no encontrado.")
+        session = db_session()
+        try:
+            ranking = [j.to_dict() for j in JugadorRepository(session).listar_ranking_copas(limite=15)]
+        finally:
+            db_session.remove()
+
+        with self._lock:
+            salas_copas = [
+                {
+                    "codigo": p.codigo,
+                    "estado": p.estado.nombre,
+                    "flota": p.nombre_flota,
+                    "tamano_tablero": p.tamano_tablero,
+                    "jugadores": list(p.jugadores.values()),
+                    "cantidad_jugadores": len(p.jugadores),
+                }
+                for p in self.salas_activas.values()
+                if getattr(p, "es_copas", False) and p.estado.nombre != "FINALIZADO"
+            ]
+
+        return {
+            "jugador": jugador,
+            "liga": calcular_liga_copas(jugador["copas"]),
+            "ligas": LIGAS_COPAS,
+            "ranking": ranking,
+            "salas_copas": salas_copas,
+            "copas_victoria": COPAS_POR_VICTORIA,
+            "copas_derrota": COPAS_POR_DERROTA,
+        }
 
     def desplegar_flota(self, codigo: str, jugador_id: int, ubicaciones: list[dict] | None) -> dict:
         codigo = codigo.strip().upper()
@@ -342,7 +428,6 @@ class GameController:
                 estado_actual = partida.estado.nombre
                 ganador_id = partida.ganador_id
                 turno = partida.numero_turno
-                jugadores_ids = list(partida.jugadores.keys())
                 vista = partida.serializar_vista(jugador_id)
 
             j_repo = JugadorRepository(session)
@@ -375,7 +460,6 @@ class GameController:
 
             finalizada_ahora = self._verificar_abandono_partida_bloqueada(partida)
 
-            # Otorgar monedas cada 5 segundos mientras la partida está activa
             if jugador_id in partida.jugadores and partida.estado.nombre in ("DESPLIEGUE", "EN_CURSO"):
                 ahora = time.time()
                 ultimo = partida.ultimo_pago_monedas.get(jugador_id)
@@ -484,6 +568,7 @@ class GameController:
                     "flota": p.nombre_flota,
                     "tamano_tablero": p.tamano_tablero,
                     "es_privada": getattr(p, "es_privada", False),
+                    "es_copas": getattr(p, "es_copas", False),
                     "jugadores": list(p.jugadores.values()),
                     "cantidad_jugadores": len(p.jugadores),
                 }

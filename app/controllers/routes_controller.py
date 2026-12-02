@@ -138,7 +138,8 @@ def vista_copas():
     comandante = _obtener_comandante_sesion()
     if not comandante:
         return redirect(url_for("web.vista_login", next=url_for("web.vista_copas")))
-    return render_template("copas.html", comandante=comandante)
+    datos_copas = game_controller.obtener_datos_copas(comandante["id"])
+    return render_template("copas.html", comandante=comandante, datos_copas=datos_copas)
 
 
 @web_bp.route("/sala/<codigo>")
@@ -268,7 +269,21 @@ def api_flota_detalle(flota_id: int):
         return jsonify({"error": str(e)}), 400
 
 
-# --- API MULTIJUGADOR Y PARTIDAS ---
+# --- API MULTIJUGADOR, COPAS Y PARTIDAS ---
+@web_bp.route("/api/copas/emparejar", methods=["POST"])
+def api_copas_emparejar():
+    comandante = _obtener_comandante_sesion()
+    data = request.get_json(silent=True) or {}
+    jugador_id = int(data.get("jugador_id") or (comandante["id"] if comandante else 0))
+    if not jugador_id:
+        return jsonify({"error": "Debes iniciar sesión para competir en Copas."}), 401
+    try:
+        vista = game_controller.buscar_o_crear_sala_copas(jugador_id)
+        return jsonify(vista)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
 @web_bp.route("/api/salas/publicas", methods=["GET"])
 def api_salas_publicas():
     return jsonify(game_controller.listar_salas_disponibles(solo_publicas=True))
@@ -280,7 +295,13 @@ def api_crear_sala():
         data = request.get_json(force=True)
         jugador_id = int(data.get("jugador_id") or session.get("jugador_id"))
         es_privada = bool(data.get("es_privada", False))
-        vista = game_controller.crear_sala(jugador_id, int(data["flota_id"]), es_privada=es_privada)
+        es_copas = bool(data.get("es_copas", False))
+        vista = game_controller.crear_sala(
+            jugador_id,
+            int(data["flota_id"]),
+            es_privada=es_privada,
+            es_copas=es_copas,
+        )
         return jsonify(vista), 201
     except (ValueError, KeyError, TypeError) as e:
         return jsonify({"error": str(e)}), 400
