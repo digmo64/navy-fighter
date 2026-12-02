@@ -4,12 +4,104 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Navy Fighter · Inicio</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    html, body.inicio-page {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060d1a;
+    }
+
+    .portada-fondo {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      object-position: center;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .portada-sombra {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(6, 13, 26, 0.22) 0%, rgba(6, 13, 26, 0.78) 100%);
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .inicio-contenedor {
+      position: relative;
+      z-index: 2;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.4rem;
+      padding: 1.5rem;
+      box-sizing: border-box;
+      text-align: center;
+    }
+
+    .inicio-cabecera {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .inicio-logo-img {
+      width: 82px !important;
+      height: 82px !important;
+      max-width: 82px !important;
+      max-height: 82px !important;
+      border-radius: 20px;
+      object-fit: cover;
+      border: 2px solid rgba(56, 189, 248, 0.65);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.55);
+    }
+
+    .inicio-titulo {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(2rem, 5vw, 3.3rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      margin: 0;
+      color: #f8fafc;
+      text-shadow: 0 4px 22px rgba(0, 0, 0, 0.92);
+    }
+
+    .inicio-titulo span {
+      display: inline-block;
+      font-size: 0.55em;
+      vertical-align: middle;
+      padding: 0.2rem 0.6rem;
+      border-radius: 8px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #ff5f1f, #ea580c);
+      box-shadow: 0 0 16px rgba(249, 115, 22, 0.65);
+    }
+
+    .inicio-botones {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      width: 100%;
+      max-width: 280px;
+    }
+  </style>
 </head>
-<body class="blank-screen-page" data-page="inicio">
+<body class="blank-screen-page inicio-page" data-page="inicio">
   <!-- Pantalla de Carga Animada -->
   <div id="loading-screen" class="loading-overlay" aria-hidden="false">
     <div class="loader-card">
@@ -33,13 +125,34 @@
     </div>
   </div>
 
-  <!--
-    ESPACIO EN BLANCO PARA TU IMAGEN DE PORTADA:
-    Cuando crees tu imagen, guárdala en app/views/static/img/portada.png
-    y descomenta el background-image de .start-canvas en style.css.
-  -->
-  <main class="start-canvas">
-    <div class="start-menu-buttons">
+  <!-- Imagen de portada a pantalla completa (detecta .png, .jpg o .jpeg) -->
+  <img
+    src="{{ url_for('static', filename='img/portada.png') }}"
+    data-jpg="{{ url_for('static', filename='img/portada.jpg') }}"
+    data-jpeg="{{ url_for('static', filename='img/portada.jpeg') }}"
+    alt="Portada Navy Fighter 3D"
+    class="portada-fondo"
+    onerror="if(!this.dataset.t){this.dataset.t='1';this.src=this.dataset.jpg;}else if(this.dataset.t==='1'){this.dataset.t='2';this.src=this.dataset.jpeg;}else{this.style.display='none';}"
+  >
+  <div class="portada-sombra" aria-hidden="true"></div>
+
+  <!-- Contenido y botones flotando encima de la portada -->
+  <main class="inicio-contenedor">
+    <div class="inicio-cabecera">
+      <img
+        src="{{ url_for('static', filename='img/logo.png') }}"
+        data-jpg="{{ url_for('static', filename='img/logo.jpg') }}"
+        data-jpeg="{{ url_for('static', filename='img/logo.jpeg') }}"
+        alt="Emblema Navy Fighter 3D"
+        width="82"
+        height="82"
+        class="inicio-logo-img"
+        onerror="if(!this.dataset.t){this.dataset.t='1';this.src=this.dataset.jpg;}else if(this.dataset.t==='1'){this.dataset.t='2';this.src=this.dataset.jpeg;}"
+      >
+      <h1 class="inicio-titulo">NAVY FIGHTER <span>3D</span></h1>
+    </div>
+
+    <div class="inicio-botones">
       <button
         type="button"
         class="btn-start-gold"
@@ -61,5 +174,6 @@
 
   <div id="toast-container"></div>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/audio.js') }}"></script>
 </body>
 </html>

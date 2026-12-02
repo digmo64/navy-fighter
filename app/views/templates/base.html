@@ -4,10 +4,58 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Navy Fighter · Batalla Naval 3D Multijugador</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.72rem;
+      text-decoration: none;
+    }
+    .brand-emblem {
+      width: 42px !important;
+      height: 42px !important;
+      min-width: 42px;
+      border-radius: 12px;
+      padding: 2px;
+      background: linear-gradient(135deg, #38bdf8, #f97316);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand-emblem img {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover;
+      border-radius: 10px;
+      display: block;
+    }
+    .brand-text {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 1.28rem;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #e0f2fe 0%, #38bdf8 50%, #fde047 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-tag {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 0.78rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 8px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #ff5f1f, #ea580c);
+      box-shadow: 0 0 12px rgba(249, 115, 22, 0.55);
+    }
+  </style>
 </head>
 <body data-page="{% block page_id %}lobby{% endblock %}">
   <!-- Fondo oceánico animado -->
@@ -50,7 +98,17 @@
         data-dest="{{ nav_jugar_url }}"
         onclick="event.preventDefault(); navegarConCarga(this.dataset.dest, 'Cargando...')"
       >
-        <span class="brand-icon">⚓</span>
+        <span class="brand-emblem">
+          <img
+            src="{{ url_for('static', filename='img/logo.png') }}"
+            data-jpg="{{ url_for('static', filename='img/logo.jpg') }}"
+            data-jpeg="{{ url_for('static', filename='img/logo.jpeg') }}"
+            alt="Navy Fighter 3D"
+            width="42"
+            height="42"
+            onerror="if(!this.dataset.t){this.dataset.t='1';this.src=this.dataset.jpg;}else if(this.dataset.t==='1'){this.dataset.t='2';this.src=this.dataset.jpeg;}"
+          >
+        </span>
         <span class="brand-text">NAVY FIGHTER</span>
         <span class="brand-tag">3D</span>
       </a>
@@ -66,6 +124,7 @@
 
   <div id="toast-container"></div>
   <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/audio.js') }}"></script>
   <script>
     async function cerrarSesionGlobal() {
       mostrarPantallaCarga("Cerrando sesión de comandante...");
